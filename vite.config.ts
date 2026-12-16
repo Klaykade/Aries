@@ -49,8 +49,8 @@ export default defineConfig(({ mode }) => {
   ).replace(/\/+$/, '');
 
   // Sub-path hosts (like GitHub Pages at /Aries/) need a matching base path.
-  const rawBase = (env.VITE_BASE ?? '').trim() || '/';
-  const base = `/${rawBase.replace(/^\/+|\/+$/g, '')}/`;
+  const trimmedBase = (env.VITE_BASE ?? '').trim().replace(/^\/+|\/+$/g, '');
+  const base = trimmedBase ? `/${trimmedBase}/` : '/';
 
   return {
     base,

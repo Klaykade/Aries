@@ -1,4 +1,4 @@
-const MAX_CACHED_IMAGES = 16;
+const MAX_CACHED_IMAGES = 40;
 const imageCache = new Map<string, HTMLImageElement>();
 const pendingLoads = new Map<string, Promise<HTMLImageElement>>();
 

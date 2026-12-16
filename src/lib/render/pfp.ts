@@ -1,5 +1,6 @@
 import type { OverlayItem, PfpState, Point, TraitDef } from '../../types';
-import { TRAIT_MAP } from '../constants';
+import { PRESET_MAP, TRAIT_MAP } from '../constants';
+import { getBackgroundImage } from '../backgrounds';
 import { drawPreset, drawTraitArt, drawWatermark } from '../art/pfpArt';
 import { drawDiamond, roundRectPath, type C } from '../art/primitives';
 
@@ -75,11 +76,20 @@ function applyFiltersInPlace(canvas: HTMLCanvasElement, filters: PfpState['filte
   if (filters.forged) applyForgedGrade(ctx, canvas.width, canvas.height);
 }
 
-function buildBaseLayer(state: PfpState, image: HTMLImageElement | null): HTMLCanvasElement {
+function buildBaseLayer(
+  state: PfpState,
+  image: HTMLImageElement | null,
+  isWarlord: boolean,
+): HTMLCanvasElement {
   const size = 1000;
+  // A VIP preset that is not unlocked falls back to the free Arena scene.
+  const requestedPreset = state.base.kind === 'preset' ? state.base.presetId : null;
+  const presetId =
+    requestedPreset && !(PRESET_MAP[requestedPreset]?.vip && !isWarlord) ? requestedPreset : null;
+  const presetImage = presetId ? getBackgroundImage(PRESET_MAP[presetId].imageUrl) : null;
   const baseKey =
     state.base.kind === 'preset'
-      ? `preset:${state.base.presetId}`
+      ? `preset:${presetId ?? 'arena'}:${presetImage ? 'img' : 'art'}:${isWarlord ? 'v' : 'p'}`
       : `upload:${state.base.imageDataUrl.length}:${state.base.imageDataUrl.slice(-64)}:${image?.naturalWidth ?? 0}x${image?.naturalHeight ?? 0}`;
   const key = `${baseKey}|${JSON.stringify(state.filters)}`;
   if (baseCache && baseCache.key === key) return baseCache.canvas;
@@ -94,7 +104,7 @@ function buildBaseLayer(state: PfpState, image: HTMLImageElement | null): HTMLCa
   ctx.imageSmoothingQuality = 'high';
 
   if (state.base.kind === 'preset') {
-    drawPreset(ctx, state.base.presetId);
+    drawPreset(ctx, presetId ?? 'arena');
     if (!filtersAreNeutral(state.filters)) applyFiltersInPlace(canvas, state.filters);
   } else if (image) {
     ctx.fillStyle = '#08080B';
@@ -136,7 +146,7 @@ export function drawPfpScene(
   image: HTMLImageElement | null,
   isWarlord: boolean,
 ): void {
-  const base = buildBaseLayer(state, image);
+  const base = buildBaseLayer(state, image, isWarlord);
   ctx.drawImage(base, 0, 0, 1000, 1000);
 
   for (const item of state.items) {

@@ -53,6 +53,7 @@ import {
 } from '../lib/render/pfp';
 import { drawPresetThumbnail, drawTraitThumbnail } from '../lib/render/thumbnails';
 import { preloadStickerImages, useStickerImagesReady } from '../lib/stickers';
+import { useBackgroundImagesReady } from '../lib/backgrounds';
 import type { C } from '../lib/art/primitives';
 import { CanvasStage } from './CanvasStage';
 import { ThumbCanvas } from './ThumbCanvas';
@@ -81,7 +82,9 @@ const PRESET_DRAWERS: Record<PresetId, (ctx: C, w: number, h: number) => void> =
   arena: (ctx, w, h) => drawPresetThumbnail(ctx, 'arena', w, h),
   temple: (ctx, w, h) => drawPresetThumbnail(ctx, 'temple', w, h),
   forge: (ctx, w, h) => drawPresetThumbnail(ctx, 'forge', w, h),
-  celestial: (ctx, w, h) => drawPresetThumbnail(ctx, 'celestial', w, h),
+  constellation: (ctx, w, h) => drawPresetThumbnail(ctx, 'constellation', w, h),
+  throne: (ctx, w, h) => drawPresetThumbnail(ctx, 'throne', w, h),
+  citadel: (ctx, w, h) => drawPresetThumbnail(ctx, 'citadel', w, h),
 };
 
 const TRAIT_DRAWERS: Record<string, (ctx: C, w: number, h: number) => void> = Object.fromEntries(
@@ -158,6 +161,7 @@ export function PfpStudio() {
   const baseImage = useLoadedImage(baseSrc);
   const isWarlord = wallet.isWarlord;
   const stickersReady = useStickerImagesReady();
+  const backgroundsReady = useBackgroundImagesReady();
 
   const selectedItem = state.items.find((item) => item.id === selectedId) ?? null;
   const selectedDef = selectedItem ? (TRAIT_MAP[selectedItem.traitId] ?? null) : null;
@@ -174,18 +178,31 @@ export function PfpStudio() {
     if (selectedLocked) setSelectedId(null);
   }, [selectedLocked]);
 
+  const activeBase = state.base;
+  const activePresetLocked =
+    activeBase.kind === 'preset' &&
+    Boolean(PRESETS.find((preset) => preset.id === activeBase.presetId)?.vip) &&
+    !isWarlord;
+  useEffect(() => {
+    // When a VIP background locks (Demo turned off or wallet disconnected), return to the free Arena scene.
+    if (activePresetLocked) {
+      history.commit((prev) => ({ ...prev, base: { kind: 'preset', presetId: 'arena' } }));
+    }
+  }, [activePresetLocked, history]);
+
   /* ----------------------------- Rendering ----------------------------- */
 
   const draw = useCallback(
     (ctx: C, info: { preview: boolean }) => {
       void stickersReady;
+      void backgroundsReady;
       drawPfpScene(ctx, state, baseImage, isWarlord);
       if (info.preview && selectedItem && selectedDef && !(selectedDef.vip && !isWarlord)) {
         const k = 1000 / Math.max(1, stageCanvasRef.current?.clientWidth ?? 620);
         drawPfpSelection(ctx, selectedItem, selectedDef, k);
       }
     },
-    [state, baseImage, isWarlord, selectedItem, selectedDef, stickersReady],
+    [state, baseImage, isWarlord, selectedItem, selectedDef, stickersReady, backgroundsReady],
   );
 
   /* --------------------------- Canvas gestures --------------------------- */
@@ -420,6 +437,11 @@ export function PfpStudio() {
   /* ------------------------------ Base actions ------------------------------ */
 
   const choosePreset = (presetId: PresetId) => {
+    const locked = Boolean(PRESETS.find((preset) => preset.id === presetId)?.vip) && !isWarlord;
+    if (locked) {
+      notify('Holder exclusive. Hold 10,000+ $ARIES or turn on Demo Warlord Mode to unlock.', 'info');
+      return;
+    }
     history.commit((prev) => ({ ...prev, base: { kind: 'preset', presetId } }));
   };
 
@@ -769,26 +791,49 @@ export function PfpStudio() {
             <div className="space-y-5">
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <Eyebrow>Preset Base Canvases</Eyebrow>
-                  <span className="text-[10.5px] font-medium text-ivory/35">4 mythic scenes</span>
+                  <Eyebrow>Background Presets</Eyebrow>
+                  <span className="text-[10.5px] font-medium text-ivory/35">6 scenes · 2 VIP</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   {PRESETS.map((preset) => {
                     const active = state.base.kind === 'preset' && state.base.presetId === preset.id;
+                    const locked = Boolean(preset.vip && !isWarlord);
                     return (
                       <button
                         key={preset.id}
                         type="button"
                         onClick={() => choosePreset(preset.id)}
                         aria-pressed={active}
+                        title={locked ? 'Locked · hold 10,000+ $ARIES or enable Demo Warlord Mode' : `Use ${preset.name}`}
+                        aria-label={`Use ${preset.name} background${locked ? ' (locked, holder exclusive)' : ''}`}
                         className={`group overflow-hidden rounded-xl border text-left transition ${
                           active
                             ? 'border-gold/65 bg-gold/[0.07] shadow-[0_0_0_1px_rgba(245,197,66,0.25)]'
-                            : 'border-white/10 bg-[#0d0d11] hover:border-gold/45'
+                            : locked
+                              ? 'border-crimson/30 bg-[#0f0c0f] hover:border-crimson/55'
+                              : 'border-white/10 bg-[#0d0d11] hover:border-gold/45'
                         }`}
                       >
                         <div className="relative w-full overflow-hidden">
-                          <ThumbCanvas width={200} height={200} drawKey={`preset-${preset.id}`} draw={PRESET_DRAWERS[preset.id]} />
+                          <ThumbCanvas
+                            width={200}
+                            height={200}
+                            drawKey={`preset-${preset.id}-${backgroundsReady ? 'ready' : 'loading'}`}
+                            draw={PRESET_DRAWERS[preset.id]}
+                            className={locked ? 'opacity-45' : 'opacity-95 transition group-hover:opacity-100'}
+                          />
+                          {preset.vip ? (
+                            <span
+                              className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                                locked
+                                  ? 'border-crimson/50 bg-[#1a0a0d]/92 text-[#ff9a8f]'
+                                  : 'border-gold/55 bg-[#1a1408]/92 text-gold'
+                              }`}
+                            >
+                              {locked ? <Lock size={9} aria-hidden="true" /> : <Crown size={9} aria-hidden="true" />}
+                              VIP
+                            </span>
+                          ) : null}
                           {active ? (
                             <span className="absolute right-2 top-2 rounded-full border border-gold/60 bg-[#140f05]/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-gold">
                               Active
@@ -797,7 +842,11 @@ export function PfpStudio() {
                         </div>
                         <div className="p-2.5">
                           <p className="text-[12px] font-semibold leading-snug text-ivory/92">{preset.name}</p>
-                          <p className="mt-1 text-[10.5px] leading-snug text-ivory/42">{preset.tagline}</p>
+                          <p
+                            className={`mt-1 text-[10.5px] leading-snug ${locked ? 'text-[#ff9a8f]/80' : 'text-ivory/42'}`}
+                          >
+                            {locked ? 'Holder exclusive · 10,000 $ARIES' : preset.tagline}
+                          </p>
                         </div>
                       </button>
                     );

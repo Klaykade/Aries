@@ -3,10 +3,10 @@ import type {
   BannerFont,
   BannerState,
   BannerTemplateId,
+  BackgroundId,
   MemeState,
   MemeTemplateId,
   PfpState,
-  PresetId,
   TraitCategory,
   TraitDef,
 } from '../types';
@@ -26,12 +26,37 @@ export const XRPL_ENDPOINTS = Array.from(
   new Set([import.meta.env.VITE_XRPL_WSS, 'wss://xrplcluster.com', 'wss://s1.ripple.com'].filter(Boolean)),
 ) as string[];
 
-export const PRESETS: { id: PresetId; name: string; tagline: string }[] = [
-  { id: 'arena', name: 'Dark Obsidian Arena', tagline: 'Colosseum shadows · gold dust' },
-  { id: 'temple', name: 'Crimson Lunar Temple', tagline: 'Lantern glow · imperial red' },
-  { id: 'forge', name: 'Golden Ember Forge', tagline: 'Molten sparks · bronze fire' },
-  { id: 'celestial', name: 'Celestial Aries Constellation', tagline: 'Star wheel · midnight gold' },
+export interface BackgroundDef {
+  id: BackgroundId;
+  name: string;
+  tagline: string;
+  imageUrl: string;
+  vip?: boolean;
+}
+
+/** 1:1 background presets for the PFP Studio. VIP backgrounds need Verified Warlord or Demo mode. */
+export const PRESETS: BackgroundDef[] = [
+  { id: 'arena', name: 'Dark Obsidian Arena', tagline: 'Obsidian colosseum · ember torches', imageUrl: asset('/assets/backgrounds/bg-arena-1x1.jpg') },
+  { id: 'temple', name: 'Crimson Lunar New Year Temple', tagline: 'Lantern sky · crimson halls', imageUrl: asset('/assets/backgrounds/bg-temple-1x1.jpg') },
+  { id: 'forge', name: 'Golden Ember Forge', tagline: 'Molten rivers · golden embers', imageUrl: asset('/assets/backgrounds/bg-forge-1x1.jpg') },
+  { id: 'constellation', name: 'Celestial Aries Constellation', tagline: 'Golden ram · astral wheel', imageUrl: asset('/assets/backgrounds/bg-constellation-1x1.jpg') },
+  { id: 'throne', name: 'Imperial Roman Warlord Throne Hall', tagline: 'Crimson banners · marble hall', imageUrl: asset('/assets/backgrounds/bg-throne-1x1.jpg'), vip: true },
+  { id: 'citadel', name: 'Highland Citadel Fortress at Dawn', tagline: 'Highland ramparts · first light', imageUrl: asset('/assets/backgrounds/bg-citadel-1x1.jpg'), vip: true },
 ];
+
+export const PRESET_MAP = Object.fromEntries(PRESETS.map((preset) => [preset.id, preset])) as Record<BackgroundId, BackgroundDef>;
+
+/** 3:1 background presets for the X Banner Forge. VIP backgrounds need Verified Warlord or Demo mode. */
+export const BANNER_BACKGROUNDS: BackgroundDef[] = [
+  { id: 'arena', name: 'Dark Obsidian Arena', tagline: 'Obsidian colosseum · ember torches', imageUrl: asset('/assets/backgrounds/bg-arena-3x1.jpg') },
+  { id: 'temple', name: 'Crimson Lunar New Year Temple', tagline: 'Lantern sky · crimson halls', imageUrl: asset('/assets/backgrounds/bg-temple-3x1.jpg') },
+  { id: 'forge', name: 'Golden Ember Forge', tagline: 'Molten rivers · golden embers', imageUrl: asset('/assets/backgrounds/bg-forge-3x1.jpg') },
+  { id: 'constellation', name: 'Celestial Aries Constellation', tagline: 'Golden ram · astral wheel', imageUrl: asset('/assets/backgrounds/bg-constellation-3x1.jpg') },
+  { id: 'throne', name: 'Imperial Roman Warlord Throne Hall', tagline: 'Crimson banners · marble hall', imageUrl: asset('/assets/backgrounds/bg-throne-3x1.jpg'), vip: true },
+  { id: 'citadel', name: 'Highland Citadel Fortress at Dawn', tagline: 'Highland ramparts · first light', imageUrl: asset('/assets/backgrounds/bg-citadel-3x1.jpg'), vip: true },
+];
+
+export const BANNER_BACKGROUND_MAP = Object.fromEntries(BANNER_BACKGROUNDS.map((bg) => [bg.id, bg])) as Record<BackgroundId, BackgroundDef>;
 
 export const TRAIT_CATEGORIES: TraitCategory[] = ['Stickers', 'Horns & Crowns', 'Eyes & Aura', 'Armor & Frames'];
 
@@ -309,6 +334,7 @@ export const BANNER_TEMPLATE_MAP = Object.fromEntries(BANNER_TEMPLATES.map((t) =
 
 export const INITIAL_BANNER_STATE: BannerState = {
   templateId: 'forged',
+  backgroundId: 'arena',
   headline: BANNER_TEMPLATE_MAP.forged.headline,
   subheadline: BANNER_TEMPLATE_MAP.forged.subheadline,
   handle: BANNER_TEMPLATE_MAP.forged.handle,

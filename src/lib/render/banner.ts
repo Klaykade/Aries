@@ -1,4 +1,6 @@
 import type { BannerColor, BannerFont, BannerState, Rect } from '../../types';
+import { BANNER_BACKGROUND_MAP } from '../constants';
+import { drawImageCover, getBackgroundImage } from '../backgrounds';
 import { drawBannerScene } from '../art/bannerArt';
 import { drawWatermark } from '../art/pfpArt';
 import {
@@ -301,7 +303,19 @@ export function drawBannerSafeZone(ctx: C): void {
 
 export function drawBanner(ctx: C, state: BannerState, options: BannerDrawOptions): Rect {
   ctx.save();
-  drawBannerScene(ctx, state.templateId);
+  const requested = BANNER_BACKGROUND_MAP[state.backgroundId] ?? BANNER_BACKGROUND_MAP.arena;
+  // A VIP background that is not unlocked falls back to the free Arena scene.
+  const bg = requested.vip && !options.isWarlord ? BANNER_BACKGROUND_MAP.arena : requested;
+  const bgImage = getBackgroundImage(bg.imageUrl);
+  if (bgImage) {
+    ctx.fillStyle = '#08080B';
+    ctx.fillRect(0, 0, BANNER_W, BANNER_H);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    drawImageCover(ctx, bgImage, 0, 0, BANNER_W, BANNER_H);
+  } else {
+    drawBannerScene(ctx, state.templateId);
+  }
   const bounds = drawBannerText(ctx, state);
   if (options.preview && options.safeZone) drawBannerSafeZone(ctx);
   if (!options.isWarlord) drawWatermark(ctx, BANNER_W, BANNER_H, 'banner');

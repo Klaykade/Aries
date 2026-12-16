@@ -1,5 +1,6 @@
 import type { PresetId } from '../../types';
-import { TRAIT_MAP } from '../constants';
+import { PRESET_MAP, TRAIT_MAP } from '../constants';
+import { drawImageCover, getBackgroundImage } from '../backgrounds';
 import { getTraitImage } from '../stickers';
 import {
   TAU,
@@ -573,6 +574,17 @@ function drawCelestialPreset(ctx: C): void {
 
 export function drawPreset(ctx: C, presetId: PresetId): void {
   ctx.save();
+  const image = getBackgroundImage(PRESET_MAP[presetId]?.imageUrl);
+  if (image) {
+    ctx.fillStyle = '#08080B';
+    ctx.fillRect(0, 0, 1000, 1000);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    drawImageCover(ctx, image, 0, 0, 1000, 1000);
+    ctx.restore();
+    return;
+  }
+  // Fallback art while the background image loads.
   switch (presetId) {
     case 'temple':
       drawTemplePreset(ctx);
@@ -580,7 +592,7 @@ export function drawPreset(ctx: C, presetId: PresetId): void {
     case 'forge':
       drawForgePreset(ctx);
       break;
-    case 'celestial':
+    case 'constellation':
       drawCelestialPreset(ctx);
       break;
     case 'arena':

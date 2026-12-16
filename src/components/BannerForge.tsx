@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -18,19 +19,22 @@ import {
   Type,
   Undo2,
 } from 'lucide-react';
-import type { BannerState, BannerTemplateId, Point, Rect } from '../types';
+import type { BackgroundId, BannerState, BannerTemplateId, Point, Rect } from '../types';
 import {
+  BANNER_BACKGROUNDS,
+  BANNER_BACKGROUND_MAP,
   BANNER_COLORS,
   BANNER_FONTS,
   BANNER_TEMPLATES,
   BANNER_TEMPLATE_MAP,
   INITIAL_BANNER_STATE,
 } from '../lib/constants';
+import { useBackgroundImagesReady } from '../lib/backgrounds';
 import { copyPngToClipboard, downloadBlob, renderToBlob, todayStamp } from '../lib/format';
 import { useHistory } from '../hooks/useHistory';
 import { useWallet } from '../lib/wallet';
 import { BANNER_H, BANNER_W, drawBanner } from '../lib/render/banner';
-import { drawBannerThumbnail } from '../lib/render/thumbnails';
+import { drawBannerBackgroundThumbnail, drawBannerThumbnail } from '../lib/render/thumbnails';
 import type { C } from '../lib/art/primitives';
 import { CanvasStage } from './CanvasStage';
 import { ThumbCanvas } from './ThumbCanvas';
@@ -48,11 +52,6 @@ function freshBannerState(): BannerState {
   };
 }
 
-const BANNER_DRAWERS: Record<BannerTemplateId, (ctx: C, w: number, h: number) => void> = {
-  forged: (ctx, w, h) => drawBannerThumbnail(ctx, 'forged', w, h),
-  lunar: (ctx, w, h) => drawBannerThumbnail(ctx, 'lunar', w, h),
-  charts: (ctx, w, h) => drawBannerThumbnail(ctx, 'charts', w, h),
-};
 
 interface TextDragState {
   pointerId: number;
@@ -99,13 +98,24 @@ export function BannerForge() {
   const dragRef = useRef<TextDragState | null>(null);
 
   const isWarlord = wallet.isWarlord;
+  const backgroundsReady = useBackgroundImagesReady();
   const template = BANNER_TEMPLATE_MAP[state.templateId];
   const defaultPos = template.textPos;
   const positionIsDefault =
     Math.abs(state.textPos.x - defaultPos.x) < 0.002 && Math.abs(state.textPos.y - defaultPos.y) < 0.002;
 
+  const activeBackgroundLocked =
+    Boolean(BANNER_BACKGROUND_MAP[state.backgroundId]?.vip) && !isWarlord;
+  useEffect(() => {
+    // When a VIP background locks (Demo turned off or wallet disconnected), return to the free Arena scene.
+    if (activeBackgroundLocked) {
+      history.commit((prev) => ({ ...prev, backgroundId: 'arena' }));
+    }
+  }, [activeBackgroundLocked, history]);
+
   const draw = useCallback(
     (ctx: C, info: { preview: boolean }) => {
+      void backgroundsReady;
       const bounds = drawBanner(ctx, state, {
         preview: info.preview,
         safeZone,
@@ -113,7 +123,7 @@ export function BannerForge() {
       });
       if (info.preview) boundsRef.current = bounds;
     },
-    [state, safeZone, isWarlord],
+    [state, safeZone, isWarlord, backgroundsReady],
   );
 
   /* ---------------------------- Dragging text ---------------------------- */
@@ -192,6 +202,15 @@ export function BannerForge() {
       subheadline: next.subheadline,
       textPos: { ...next.textPos },
     }));
+  };
+
+  const chooseBackground = (backgroundId: BackgroundId) => {
+    const locked = Boolean(BANNER_BACKGROUND_MAP[backgroundId]?.vip) && !isWarlord;
+    if (locked) {
+      notify('Holder exclusive. Hold 10,000+ $ARIES or turn on Demo Warlord Mode to unlock.', 'info');
+      return;
+    }
+    history.commit((prev) => ({ ...prev, backgroundId }));
   };
 
   const updateField = (field: 'headline' | 'subheadline' | 'handle', value: string) => {
@@ -369,16 +388,82 @@ export function BannerForge() {
       {/* Controls */}
       <Panel className="flex flex-col p-3 sm:p-4 lg:min-h-[460px]">
         <div className="space-y-6">
-          {/* Templates */}
+          {/* Backgrounds */}
           <section>
             <div className="mb-2 flex items-center gap-2">
               <LayoutTemplate size={14} className="text-gold" aria-hidden="true" />
-              <Eyebrow>Banner Templates</Eyebrow>
-              <span className="ml-auto text-[10.5px] font-medium text-ivory/35">3 editable scenes</span>
+              <Eyebrow>Background Presets</Eyebrow>
+              <span className="ml-auto text-[10.5px] font-medium text-ivory/35">6 scenes · 2 VIP</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {BANNER_BACKGROUNDS.map((bg) => {
+                const active = state.backgroundId === bg.id;
+                const locked = Boolean(bg.vip && !isWarlord);
+                return (
+                  <button
+                    key={bg.id}
+                    type="button"
+                    onClick={() => chooseBackground(bg.id)}
+                    aria-pressed={active}
+                    title={locked ? 'Locked · hold 10,000+ $ARIES or enable Demo Warlord Mode' : `Use ${bg.name}`}
+                    aria-label={`Use ${bg.name} background${locked ? ' (locked, holder exclusive)' : ''}`}
+                    className={`group overflow-hidden rounded-xl border text-left transition ${
+                      active
+                        ? 'border-gold/65 bg-gold/[0.07] shadow-[0_0_0_1px_rgba(245,197,66,0.22)]'
+                        : locked
+                          ? 'border-crimson/30 bg-[#0f0c0f] hover:border-crimson/55'
+                          : 'border-white/10 bg-[#0d0d11] hover:border-gold/45'
+                    }`}
+                  >
+                    <div className="relative w-full overflow-hidden">
+                      <ThumbCanvas
+                        width={300}
+                        height={100}
+                        drawKey={`banner-bg-${bg.id}-${backgroundsReady ? 'ready' : 'loading'}`}
+                        draw={(ctx, w, h) => drawBannerBackgroundThumbnail(ctx, bg.id, w, h)}
+                        className={locked ? 'opacity-45' : 'opacity-95 transition group-hover:opacity-100'}
+                      />
+                      {bg.vip ? (
+                        <span
+                          className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                            locked
+                              ? 'border-crimson/50 bg-[#1a0a0d]/92 text-[#ff9a8f]'
+                              : 'border-gold/55 bg-[#1a1408]/92 text-gold'
+                          }`}
+                        >
+                          {locked ? <Lock size={9} aria-hidden="true" /> : <Crown size={9} aria-hidden="true" />}
+                          VIP
+                        </span>
+                      ) : null}
+                      {active ? (
+                        <span className="absolute right-2 top-2 rounded-full border border-gold/60 bg-[#140f05]/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-gold">
+                          Active
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="p-2.5">
+                      <p className="text-[12px] font-semibold leading-snug text-ivory/92">{bg.name}</p>
+                      <p className={`mt-1 text-[10.5px] leading-snug ${locked ? 'text-[#ff9a8f]/80' : 'text-ivory/42'}`}>
+                        {locked ? 'Holder exclusive · 10,000 $ARIES' : bg.tagline}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Templates */}
+          <section>
+            <div className="mb-2 flex items-center gap-2">
+              <Type size={14} className="text-gold" aria-hidden="true" />
+              <Eyebrow>Text Templates</Eyebrow>
+              <span className="ml-auto text-[10.5px] font-medium text-ivory/35">3 copy presets</span>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
               {BANNER_TEMPLATES.map((item) => {
                 const active = state.templateId === item.id;
+                const previewBg: BackgroundId = activeBackgroundLocked ? 'arena' : state.backgroundId;
                 return (
                   <button
                     key={item.id}
@@ -395,8 +480,8 @@ export function BannerForge() {
                       <ThumbCanvas
                         width={300}
                         height={100}
-                        drawKey={`banner-${item.id}`}
-                        draw={BANNER_DRAWERS[item.id]}
+                        drawKey={`banner-${item.id}-${previewBg}-${backgroundsReady ? 'ready' : 'loading'}`}
+                        draw={(ctx, w, h) => drawBannerThumbnail(ctx, item.id, previewBg, w, h)}
                       />
                       {active ? (
                         <span className="absolute right-2 top-2 rounded-full border border-gold/60 bg-[#140f05]/90 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-gold">

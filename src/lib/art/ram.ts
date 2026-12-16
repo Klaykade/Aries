@@ -1,4 +1,3 @@
-import type { PresetId } from '../../types';
 import {
   TAU,
   drawDiamond,
@@ -30,7 +29,7 @@ export interface RamPalette {
   clothDark: string;
 }
 
-export const RAM_PALETTES: Record<PresetId, RamPalette> = {
+export const RAM_PALETTES: Record<'arena' | 'temple' | 'forge' | 'celestial', RamPalette> = {
   arena: {
     furTop: '#454552',
     furMid: '#262631',

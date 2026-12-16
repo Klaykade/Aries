@@ -1,6 +1,8 @@
 export type TabId = 'pfp' | 'banner' | 'meme';
 
-export type PresetId = 'arena' | 'temple' | 'forge' | 'celestial';
+export type BackgroundId = 'arena' | 'temple' | 'forge' | 'constellation' | 'throne' | 'citadel';
+
+export type PresetId = BackgroundId;
 
 export type TraitCategory = 'Stickers' | 'Horns & Crowns' | 'Eyes & Aura' | 'Armor & Frames';
 
@@ -54,6 +56,7 @@ export type BannerColor = 'gold' | 'white' | 'crimson';
 
 export interface BannerState {
   templateId: BannerTemplateId;
+  backgroundId: BackgroundId;
   headline: string;
   subheadline: string;
   handle: string;

@@ -52,12 +52,13 @@
     color-scheme: dark;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    overscroll-behavior-x: none;
   }
 
   body {
     margin: 0;
-    min-width: 320px;
     min-height: 100vh;
+    min-height: 100dvh;
     background-color: #0a0a0c;
     color: #f8f9fa;
     font-family: var(--font-sans);
@@ -243,6 +244,35 @@
   .range-gold:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+}
+
+/* Mobile: keep the hero backdrop cheap to paint, and give sliders a larger touch track. */
+@media (max-width: 767px) {
+  body {
+    background-attachment: scroll;
+  }
+
+  .app-atmosphere {
+    background-size: 48px 48px;
+  }
+}
+
+@media (pointer: coarse) {
+  .range-gold {
+    height: 28px;
+    background: linear-gradient(90deg, rgba(245, 197, 66, 0.9), rgba(212, 175, 55, 0.3)) center / 100% 8px no-repeat;
+    box-shadow: none;
+  }
+
+  .range-gold::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .range-gold::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
   }
 }
 

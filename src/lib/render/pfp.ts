@@ -190,14 +190,15 @@ export function getHandleAtPoint(
   def: TraitDef,
   point: Point,
   handleScale: number,
+  hitScale = 1,
 ): SelectionHandle {
   const w = def.artW * item.scale;
   const h = def.artH * item.scale;
   const local = localPoint(item, point);
-  const hitRadius = 17 * handleScale;
+  const hitRadius = 17 * handleScale * hitScale;
 
   const rotateY = getRotateHandleY(item, def, handleScale);
-  if (Math.hypot(local.x, local.y - rotateY) <= hitRadius + 2 * handleScale) return 'rotate';
+  if (Math.hypot(local.x, local.y - rotateY) <= (hitRadius + 2 * handleScale) * hitScale) return 'rotate';
 
   const corners: [SelectionHandle, number, number][] = [
     ['nw', -w / 2, -h / 2],
@@ -237,10 +238,30 @@ export function hitTestOverlay(item: OverlayItem, def: TraitDef, point: Point): 
     case 'crimson-cape':
       return v > 0.28 && (u < 0.46 || u > 0.54);
     case 'pauldrons':
-      return v > 0.25 && (u < 0.41 || u > 0.59);
+      // Sticker PNG: shoulders and crossed straps form one shape.
+      return u > 0.02 && u < 0.98 && v > 0.17 && v < 0.84;
+    case 'flaming-horns':
+      return u > 0.05 && u < 0.95 && v > 0.05 && v < 0.83;
+    case 'warlord-helmet':
+      return u > 0.08 && u < 0.92 && v > 0.04 && v < 0.97;
+    case 'vip-seal':
+      return u > 0.03 && u < 0.97 && v > 0.1 && v < 0.94;
     case 'golden-eyes':
     case 'laser-eyes':
       return u > 0.03 && u < 0.97 && v > 0.08 && v < 0.94;
+    case 'sticker-frame-warlord': {
+      const r = Math.hypot(u - 0.5, v - 0.5);
+      return r >= 0.285 && r <= 0.5;
+    }
+    case 'sticker-crown-laurel': {
+      // Wide half-wreath: the leafy band around an open centre.
+      if (u < 0.05 || u > 0.95 || v < 0.31 || v > 0.68) return false;
+      return (u - 0.5) ** 2 / 0.045 + (v - 0.43) ** 2 / 0.014 > 1;
+    }
+    case 'sticker-eyes-fire':
+      return u > 0.02 && u < 0.985 && v > 0.12 && v < 0.73;
+    case 'sticker-horns-gold':
+      return v > 0.25 && v < 0.78;
     default:
       return true;
   }

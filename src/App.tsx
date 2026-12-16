@@ -11,7 +11,7 @@ import { WalletModal } from './components/WalletModal';
 
 function ArtLibraryFooter() {
   return (
-    <footer className="relative z-10 mt-auto border-t border-white/[0.06] px-4 py-6 sm:px-6 lg:px-8">
+    <footer className="relative z-10 mt-auto border-t border-white/[0.06] px-3 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-[1480px] flex-col items-center justify-between gap-2 text-center text-[11.5px] leading-relaxed text-ivory/35 sm:flex-row sm:text-left">
         <p>
           <span className="font-semibold text-ivory/55">The Warlord Armory</span> · Built for the $ARIES warlords on
@@ -29,10 +29,10 @@ export default function App() {
   return (
     <WalletProvider>
       <ToastProvider>
-        <div id="top" className="relative flex min-h-screen flex-col overflow-x-hidden">
+        <div id="top" className="relative flex min-h-dvh flex-col overflow-x-clip">
           <div className="app-atmosphere" aria-hidden="true" />
 
-          <div className="relative z-10 flex min-h-screen flex-col">
+          <div className="relative z-10 flex min-h-dvh flex-col">
             <a
               href="#armory-main"
               className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-gold focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#1B1203]"
@@ -44,11 +44,11 @@ export default function App() {
 
             <main
               id="armory-main"
-              className="relative z-10 mx-auto w-full max-w-[1480px] flex-1 px-4 pb-12 pt-5 sm:px-6 lg:px-8"
+              className="relative z-10 mx-auto w-full max-w-[1480px] flex-1 px-3 pb-10 pt-4 sm:px-6 sm:pb-12 sm:pt-5 lg:px-8"
             >
               <TierStrip activeTab={activeTab} />
 
-              <div className="mt-5">
+              <div className="mt-4 sm:mt-5">
                 <div
                   id="panel-pfp"
                   role="tabpanel"

@@ -10,6 +10,8 @@ interface CanvasStageProps {
   exposeRef?: RefObject<HTMLCanvasElement | null>;
   className?: string;
   cursor?: string;
+  /** Defaults to 'none' for interactive canvases and 'auto' for display-only canvases. */
+  touchAction?: 'none' | 'auto' | 'pan-y' | 'pan-x';
   onPointerDown?: (point: Point, event: ReactPointerEvent<HTMLCanvasElement>) => void;
   onPointerMove?: (point: Point, event: ReactPointerEvent<HTMLCanvasElement>) => void;
   onPointerUp?: (point: Point, event: ReactPointerEvent<HTMLCanvasElement>) => void;
@@ -29,6 +31,7 @@ export function CanvasStage({
   exposeRef,
   className = '',
   cursor = 'default',
+  touchAction,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -108,7 +111,11 @@ export function CanvasStage({
       role="img"
       aria-label={ariaLabel}
       className={`block w-full select-none ${className}`}
-      style={{ aspectRatio: `${width} / ${height}`, touchAction: 'none', cursor }}
+      style={{
+        aspectRatio: `${width} / ${height}`,
+        touchAction: touchAction ?? (onPointerDown || onPointerMove ? 'none' : 'auto'),
+        cursor,
+      }}
       onPointerDown={onPointerDown ? (event) => onPointerDown(toPoint(event), event) : undefined}
       onPointerMove={onPointerMove ? (event) => onPointerMove(toPoint(event), event) : undefined}
       onPointerUp={onPointerUp ? (event) => onPointerUp(toPoint(event), event) : undefined}

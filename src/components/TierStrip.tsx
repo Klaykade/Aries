@@ -69,7 +69,7 @@ export function TierStrip({ activeTab }: { activeTab: TabId }) {
         : 'bg-[linear-gradient(90deg,#6B5320,#D4AF37)]';
 
   return (
-    <Panel className="relative overflow-hidden p-4 sm:p-5">
+    <Panel className="relative overflow-hidden p-3.5 sm:p-5">
       <div
         className="pointer-events-none absolute inset-y-0 right-0 w-[58%] bg-[radial-gradient(ellipse_at_80%_50%,rgba(245,197,66,0.10),transparent_68%)]"
         aria-hidden="true"
@@ -78,14 +78,14 @@ export function TierStrip({ activeTab }: { activeTab: TabId }) {
         className="pointer-events-none absolute -left-24 top-0 h-48 w-48 rounded-full bg-crimson/10 blur-3xl"
         aria-hidden="true"
       />
-      <div className="relative flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between xl:gap-8">
+      <div className="relative flex flex-col gap-4 sm:gap-5 xl:flex-row xl:items-center xl:justify-between xl:gap-8">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <Eyebrow>Mode {mode.index} / 03</Eyebrow>
             <span className="h-1 w-1 rotate-45 bg-gold/50" aria-hidden="true" />
             <Eyebrow className="text-ivory/45">The Warlord Armory</Eyebrow>
           </div>
-          <h1 className="mt-1.5 font-display text-[26px] font-black leading-tight tracking-[0.01em] text-ivory sm:text-[32px]">
+          <h1 className="mt-1.5 font-display text-[25px] font-black leading-tight tracking-[0.01em] text-ivory sm:text-[32px]">
             {mode.title}
           </h1>
           <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-ivory/60 sm:text-sm">
@@ -93,7 +93,7 @@ export function TierStrip({ activeTab }: { activeTab: TabId }) {
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+        <div className="flex shrink-0 flex-col gap-3.5 sm:flex-row sm:items-center sm:gap-5">
           <div className="min-w-0 flex-1 sm:w-[264px] sm:flex-none">
             <div className="flex items-center justify-between gap-3">
               <span

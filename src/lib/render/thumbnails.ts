@@ -4,6 +4,7 @@ import { drawBannerScene } from '../art/bannerArt';
 import { drawMemeScene } from '../art/memeArt';
 import { drawPreset, drawTraitArt } from '../art/pfpArt';
 import type { C } from '../art/primitives';
+import { getTraitImage } from '../stickers';
 
 export function drawPresetThumbnail(ctx: C, presetId: PresetId, w: number, h: number): void {
   ctx.save();
@@ -18,7 +19,25 @@ export function drawPresetThumbnail(ctx: C, presetId: PresetId, w: number, h: nu
 export function drawTraitThumbnail(ctx: C, traitId: string, w: number, h: number): void {
   const def = TRAIT_MAP[traitId];
   if (!def) return;
-  const padding = 7;
+  const padding = def.imageUrl ? 2 : 7;
+  // Sticker thumbnails crop to the painted area so the art fills the picker card.
+  const image = def.imageUrl ? getTraitImage(traitId) : null;
+  if (image && def.thumbCrop) {
+    const [cx, cy, cw, ch] = def.thumbCrop;
+    const sx = cx * image.naturalWidth;
+    const sy = cy * image.naturalHeight;
+    const sw = cw * image.naturalWidth;
+    const sh = ch * image.naturalHeight;
+    const scale = Math.min((w - padding * 2) / sw, (h - padding * 2) / sh);
+    const drawW = sw * scale;
+    const drawH = sh * scale;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, sx, sy, sw, sh, (w - drawW) / 2, (h - drawH) / 2, drawW, drawH);
+    ctx.restore();
+    return;
+  }
   const scale = Math.min((w - padding * 2) / def.artW, (h - padding * 2) / def.artH);
   const drawW = def.artW * scale;
   const drawH = def.artH * scale;

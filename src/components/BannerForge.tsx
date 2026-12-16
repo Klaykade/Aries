@@ -243,9 +243,9 @@ export function BannerForge() {
       : 'Public tier · corner watermark';
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_430px]">
+    <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_430px]">
       {/* Canvas card */}
-      <Panel className="p-3 sm:p-5">
+      <Panel className="p-2.5 sm:p-5 lg:sticky lg:top-[126px] lg:self-start">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
           <div>
             <Eyebrow>Live Canvas</Eyebrow>
@@ -301,6 +301,7 @@ export function BannerForge() {
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <Button
             variant="primary"
+            className="flex-1 sm:flex-none"
             onClick={() => void exportBanner('download')}
             loading={exporting === 'download'}
             disabled={Boolean(exporting)}
@@ -310,6 +311,7 @@ export function BannerForge() {
           </Button>
           <Button
             variant="ghost"
+            className="flex-1 sm:flex-none"
             onClick={() => void exportBanner('copy')}
             loading={exporting === 'copy'}
             disabled={Boolean(exporting)}
@@ -320,33 +322,36 @@ export function BannerForge() {
           <span className="mx-0.5 hidden h-6 w-px bg-white/10 sm:block" aria-hidden="true" />
           <Button
             variant="dark"
+            iconOnly
             onClick={history.undo}
             disabled={!history.canUndo || Boolean(exporting)}
-            icon={<Undo2 size={15} />}
+            icon={<Undo2 size={16} />}
             aria-label="Undo"
             title="Undo"
           >
-            Undo
+            <span className="hidden sm:inline">Undo</span>
           </Button>
           <Button
             variant="dark"
+            iconOnly
             onClick={history.redo}
             disabled={!history.canRedo || Boolean(exporting)}
-            icon={<Redo2 size={15} />}
+            icon={<Redo2 size={16} />}
             aria-label="Redo"
             title="Redo"
           >
-            Redo
+            <span className="hidden sm:inline">Redo</span>
           </Button>
           <Button
             variant="dark"
+            iconOnly
             onClick={resetCanvas}
             disabled={Boolean(exporting)}
-            icon={<RotateCcw size={14} />}
+            icon={<RotateCcw size={15} />}
             aria-label="Reset banner"
             title="Reset banner"
           >
-            Reset Canvas
+            <span className="hidden sm:inline">Reset Canvas</span>
           </Button>
         </div>
 
@@ -362,7 +367,7 @@ export function BannerForge() {
       </Panel>
 
       {/* Controls */}
-      <Panel className="flex min-h-[460px] flex-col p-3 sm:p-4">
+      <Panel className="flex flex-col p-3 sm:p-4 lg:min-h-[460px]">
         <div className="space-y-6">
           {/* Templates */}
           <section>
@@ -464,7 +469,7 @@ export function BannerForge() {
                 type="button"
                 onClick={resetPosition}
                 disabled={positionIsDefault}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gold/25 px-2.5 text-[11.5px] font-semibold text-gold transition hover:bg-gold/10 disabled:cursor-not-allowed disabled:border-white/10 disabled:text-ivory/25"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gold/25 px-2.5 text-[11.5px] font-semibold text-gold transition hover:bg-gold/10 disabled:cursor-not-allowed disabled:border-white/10 disabled:text-ivory/25"
               >
                 <Move size={12} aria-hidden="true" />
                 Reset position

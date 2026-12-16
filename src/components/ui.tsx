@@ -9,6 +9,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   loading?: boolean;
   icon?: ReactNode;
+  /** Square icon button on phones; shows the label again from the sm breakpoint up. */
+  iconOnly?: boolean;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
@@ -24,16 +26,19 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-9 gap-1.5 rounded-lg px-3 text-[13px]',
-  md: 'h-10 gap-2 rounded-xl px-4 text-sm',
+  sm: 'h-10 gap-1.5 rounded-lg px-3 text-[13px] sm:h-9',
+  md: 'h-11 gap-2 rounded-xl px-4 text-sm sm:h-10',
   lg: 'h-12 gap-2 rounded-xl px-5 text-[15px]',
 };
+
+const ICON_ONLY_CLASS = 'h-11 w-11 gap-0 rounded-xl px-0 text-sm sm:h-10 sm:w-auto sm:gap-2 sm:px-4';
 
 export function Button({
   variant = 'ghost',
   size = 'md',
   loading = false,
   icon,
+  iconOnly = false,
   className = '',
   children,
   disabled,
@@ -44,7 +49,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex select-none items-center justify-center whitespace-nowrap font-semibold tracking-[-0.01em] transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-45 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex select-none items-center justify-center whitespace-nowrap font-semibold tracking-[-0.01em] transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-45 ${VARIANT_CLASSES[variant]} ${iconOnly ? ICON_ONLY_CLASS : SIZE_CLASSES[size]} ${className}`}
       {...rest}
     >
       {loading ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : icon}
@@ -65,6 +70,9 @@ interface SwitchProps {
 
 export function Switch({ id, checked, onChange, label, disabled, tone = 'gold', className = '' }: SwitchProps) {
   const activeClass = tone === 'crimson' ? 'bg-crimson border-[#ff8e86]/60' : 'bg-gold border-[#FFE7A0]/70';
+  // The pseudo-element enlarges the touch target to 44px without changing the visual size.
+  const hitAreaClass =
+    "relative after:absolute after:-inset-x-1.5 after:-inset-y-2.5 after:content-['']";
   return (
     <button
       id={id}
@@ -74,7 +82,7 @@ export function Switch({ id, checked, onChange, label, disabled, tone = 'gold', 
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-50 ${checked ? activeClass : 'border-white/15 bg-white/[0.06]'} ${className}`}
+      className={`${hitAreaClass} inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-50 ${checked ? activeClass : 'border-white/15 bg-white/[0.06]'} ${className}`}
     >
       <span
         className={`pointer-events-none inline-block h-[18px] w-[18px] rounded-full bg-[#0A0A0C] shadow-[0_2px_6px_rgba(0,0,0,0.45)] transition-transform duration-200 ${checked ? 'translate-x-[22px] bg-[#1a1305]' : 'translate-x-[2px] bg-[#9CA3AF]'}`}
@@ -97,7 +105,7 @@ export function Panel({
 
 export function Eyebrow({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <p className={`text-[10px] font-bold uppercase tracking-[0.22em] text-gold/80 ${className}`}>{children}</p>
+    <p className={`text-[11px] font-bold uppercase tracking-[0.2em] text-gold/80 sm:text-[10px] sm:tracking-[0.22em] ${className}`}>{children}</p>
   );
 }
 
@@ -174,7 +182,7 @@ export function Segmented<T extends string>({
             aria-checked={active}
             title={option.title}
             onClick={() => onChange(option.value)}
-            className={`flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold transition ${
+            className={`flex h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold transition sm:h-9 ${
               active
                 ? 'border border-gold/40 bg-gold/[0.14] text-gold shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
                 : 'border border-transparent text-ivory/60 hover:bg-white/[0.05] hover:text-ivory'

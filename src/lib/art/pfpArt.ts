@@ -1,4 +1,6 @@
 import type { PresetId } from '../../types';
+import { TRAIT_MAP } from '../constants';
+import { getTraitImage } from '../stickers';
 import {
   TAU,
   CRIMSON_STOPS,
@@ -1939,6 +1941,18 @@ function drawVipSeal(ctx: C): void {
 
 export function drawTraitArt(ctx: C, traitId: string): void {
   ctx.save();
+  // Sticker traits draw a transparent PNG instead of procedural art.
+  const sticker = getTraitImage(traitId);
+  if (sticker) {
+    const def = TRAIT_MAP[traitId];
+    if (def) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(sticker, 0, 0, def.artW, def.artH);
+    }
+    ctx.restore();
+    return;
+  }
   switch (traitId) {
     case 'golden-horns':
       drawGoldenHorns(ctx);

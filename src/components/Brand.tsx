@@ -1,4 +1,4 @@
-export function BrandMark({ size = 42 }: { size?: number }) {
+export function BrandMark({ size = 42, className = '' }: { size?: number; className?: string }) {
   return (
     <svg
       width={size}
@@ -7,7 +7,7 @@ export function BrandMark({ size = 42 }: { size?: number }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className="shrink-0 drop-shadow-[0_4px_14px_rgba(245,197,66,0.28)]"
+      className={`shrink-0 drop-shadow-[0_4px_14px_rgba(245,197,66,0.28)] ${className}`}
     >
       <defs>
         <linearGradient id="armory-mark-gold" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
@@ -46,13 +46,14 @@ export function BrandMark({ size = 42 }: { size?: number }) {
 
 export function BrandLockup() {
   return (
-    <span className="flex items-center gap-2.5">
-      <BrandMark size={40} />
+    <span className="flex items-center gap-2 sm:gap-2.5">
+      <BrandMark size={40} className="h-8 w-8 min-[390px]:h-9 min-[390px]:w-9 sm:h-10 sm:w-10" />
       <span className="flex min-w-0 flex-col leading-none">
-        <span className="font-display text-[17px] font-black tracking-[0.035em] text-ivory sm:text-[19px]">
-          <span className="text-gold">$ARIES</span> WARLORD
+        <span className="font-display text-[14px] font-black tracking-[0.04em] text-ivory min-[390px]:text-[15px] sm:text-[19px] sm:tracking-[0.035em]">
+          <span className="text-gold">$ARIES</span>
+          <span className="hidden min-[390px]:inline"> WARLORD</span>
         </span>
-        <span className="mt-1 text-[9px] font-bold uppercase tracking-[0.34em] text-ivory/50 sm:text-[10px]">
+        <span className="mt-1 text-[9px] font-bold uppercase tracking-[0.3em] text-ivory/50 sm:text-[10px] sm:tracking-[0.34em]">
           Armory
         </span>
       </span>

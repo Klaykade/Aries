@@ -2,7 +2,7 @@ export type TabId = 'pfp' | 'banner' | 'meme';
 
 export type PresetId = 'arena' | 'temple' | 'forge' | 'celestial';
 
-export type TraitCategory = 'Horns & Crowns' | 'Eyes & Aura' | 'Armor & Frames';
+export type TraitCategory = 'Stickers' | 'Horns & Crowns' | 'Eyes & Aura' | 'Armor & Frames';
 
 export interface TraitDef {
   id: string;
@@ -11,6 +11,10 @@ export interface TraitDef {
   vip?: boolean;
   artW: number;
   artH: number;
+  /** Transparent PNG sticker drawn in place of procedural art. */
+  imageUrl?: string;
+  /** Source crop [x, y, w, h] in 0..1 of the PNG, used to frame the picker thumbnail. */
+  thumbCrop?: [number, number, number, number];
   initial: { x: number; y: number; scale: number };
   hint?: string;
 }
@@ -70,6 +74,8 @@ export interface MemeState {
   imageX: number;
   imageY: number;
   imageZoom: number;
+  /** Sticker overlays. Coordinates use native meme pixels (1080 x 1080). */
+  stickers: OverlayItem[];
 }
 
 export interface Rect {

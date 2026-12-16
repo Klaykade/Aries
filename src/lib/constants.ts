@@ -30,9 +30,54 @@ export const PRESETS: { id: PresetId; name: string; tagline: string }[] = [
   { id: 'celestial', name: 'Celestial Aries Constellation', tagline: 'Star wheel · midnight gold' },
 ];
 
-export const TRAIT_CATEGORIES: TraitCategory[] = ['Horns & Crowns', 'Eyes & Aura', 'Armor & Frames'];
+export const TRAIT_CATEGORIES: TraitCategory[] = ['Stickers', 'Horns & Crowns', 'Eyes & Aura', 'Armor & Frames'];
 
 export const TRAITS: TraitDef[] = [
+  // Stickers (transparent PNG overlays from public/assets/stickers)
+  {
+    id: 'sticker-horns-gold',
+    name: 'Forged Golden Ram Horns',
+    category: 'Stickers',
+    artW: 1024,
+    artH: 1024,
+    imageUrl: '/assets/stickers/horns-gold.png',
+    thumbCrop: [0.04, 0.26, 0.92, 0.49],
+    initial: { x: 0.5, y: 0.33, scale: 1.0 },
+    hint: 'Sticker drop 01 · engraved gold ram horns.',
+  },
+  {
+    id: 'sticker-crown-laurel',
+    name: 'Imperial Roman Laurel Crown',
+    category: 'Stickers',
+    artW: 1024,
+    artH: 1024,
+    imageUrl: '/assets/stickers/crown-laurel.png',
+    thumbCrop: [0.05, 0.3, 0.9, 0.4],
+    initial: { x: 0.5, y: 0.345, scale: 0.84 },
+    hint: 'Sticker drop 02 · wide laurel half-wreath with ruby.',
+  },
+  {
+    id: 'sticker-eyes-fire',
+    name: 'Golden Fire Laser Eyes',
+    category: 'Stickers',
+    artW: 1024,
+    artH: 1024,
+    imageUrl: '/assets/stickers/eyes-fire.png',
+    thumbCrop: [0.02, 0.12, 0.96, 0.59],
+    initial: { x: 0.5, y: 0.55, scale: 0.68 },
+    hint: 'Sticker drop 03 · blazing golden gaze.',
+  },
+  {
+    id: 'sticker-frame-warlord',
+    name: 'Warlord Gold & Crimson Frame',
+    category: 'Stickers',
+    artW: 1024,
+    artH: 1024,
+    imageUrl: '/assets/stickers/frame-warlord.png',
+    thumbCrop: [0.02, 0.01, 0.96, 0.97],
+    initial: { x: 0.5, y: 0.5, scale: 1.0 },
+    hint: 'Sticker drop 04 · circular ram border.',
+  },
   // Horns & Crowns
   {
     id: 'golden-horns',
@@ -45,12 +90,15 @@ export const TRAITS: TraitDef[] = [
   },
   {
     id: 'warlord-helmet',
-    name: 'Armored Warlord Helmet',
+    name: 'Warlord Helmet',
     category: 'Horns & Crowns',
-    artW: 1000,
-    artH: 620,
-    initial: { x: 0.5, y: 0.33, scale: 0.95 },
-    hint: 'Corinthian helm with crimson plume.',
+    vip: true,
+    artW: 1024,
+    artH: 1024,
+    imageUrl: '/assets/stickers/helmet-warlord.png',
+    thumbCrop: [0.08, 0.04, 0.84, 0.92],
+    initial: { x: 0.5, y: 0.47, scale: 0.62 },
+    hint: 'Holder exclusive. Ram-horned helm with crimson plume.',
   },
   {
     id: 'laurel-crown',
@@ -63,12 +111,14 @@ export const TRAITS: TraitDef[] = [
   },
   {
     id: 'flaming-horns',
-    name: 'Flaming Horns',
+    name: 'Flaming Ram Horns',
     category: 'Horns & Crowns',
     vip: true,
-    artW: 1000,
-    artH: 680,
-    initial: { x: 0.5, y: 0.33, scale: 0.93 },
+    artW: 1024,
+    artH: 1024,
+    imageUrl: '/assets/stickers/horns-flaming.png',
+    thumbCrop: [0.05, 0.05, 0.9, 0.76],
+    initial: { x: 0.5, y: 0.33, scale: 0.95 },
     hint: 'Holder exclusive. Crowned in living fire.',
   },
   // Eyes & Aura
@@ -111,12 +161,15 @@ export const TRAITS: TraitDef[] = [
   // Armor & Frames
   {
     id: 'pauldrons',
-    name: 'Roman Gold Shoulder Pauldrons',
+    name: 'Roman Pauldrons',
     category: 'Armor & Frames',
-    artW: 1000,
-    artH: 420,
-    initial: { x: 0.5, y: 0.8, scale: 0.94 },
-    hint: 'Layered gold plate armour.',
+    vip: true,
+    artW: 1024,
+    artH: 1024,
+    imageUrl: '/assets/stickers/armor-pauldrons.png',
+    thumbCrop: [0.02, 0.17, 0.96, 0.65],
+    initial: { x: 0.5, y: 0.79, scale: 0.78 },
+    hint: 'Holder exclusive. Ram-crested Roman shoulder armour.',
   },
   {
     id: 'crimson-cape',
@@ -157,12 +210,14 @@ export const TRAITS: TraitDef[] = [
   },
   {
     id: 'vip-seal',
-    name: 'Verified Warlord Corner Seal',
+    name: '$ARIES Warlord Seal',
     category: 'Armor & Frames',
     vip: true,
-    artW: 400,
-    artH: 400,
-    initial: { x: 0.855, y: 0.145, scale: 0.64 },
+    artW: 1024,
+    artH: 1024,
+    imageUrl: '/assets/stickers/badge-warlord.png',
+    thumbCrop: [0.02, 0.1, 0.96, 0.85],
+    initial: { x: 0.84, y: 0.17, scale: 0.36 },
     hint: 'Holder exclusive. The mark of a Verified Warlord.',
   },
 ];
@@ -337,6 +392,7 @@ export const INITIAL_MEME_STATE: MemeState = {
   imageX: 0.5,
   imageY: 0.5,
   imageZoom: 1,
+  stickers: [],
 };
 
 export const RAID_TWEETS: Record<MemeTemplateId, string> = {

@@ -93,7 +93,7 @@ export function WalletModal() {
           Demo Warlord Mode
         </span>
         <p className="mt-1 text-[12px] leading-relaxed text-ivory/52">
-          Preview Flaming Horns, the Gold Aura Frame, the Verified Seal, and watermark-free exports without a wallet.
+          Preview VIP stickers, the Gold Aura Frame, and watermark-free exports without a wallet.
         </p>
       </div>
       <Switch
@@ -118,7 +118,7 @@ export function WalletModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="wallet-modal-title"
-        className="animate-modal-in relative max-h-[94vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-gold/30 bg-[#111115] p-5 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.9)] sm:rounded-3xl sm:p-6"
+        className="animate-modal-in relative max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-gold/30 bg-[#111115] p-5 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.9)] sm:max-h-[90dvh] sm:rounded-3xl sm:p-6"
       >
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-[radial-gradient(ellipse_at_top,rgba(245,197,66,0.12),transparent_70%)]"
@@ -127,16 +127,16 @@ export function WalletModal() {
         <button
           type="button"
           onClick={closeModal}
-          className="absolute right-4 top-4 z-10 rounded-lg border border-white/10 bg-[#0b0b0e] p-2 text-ivory/60 transition hover:border-gold/40 hover:text-ivory"
+          className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#0b0b0e] text-ivory/60 transition hover:border-gold/40 hover:text-ivory sm:right-4 sm:top-4"
           aria-label="Close wallet dialog"
         >
-          <X size={16} />
+          <X size={18} />
         </button>
 
         <div className="relative">
           {connected ? (
             <>
-              <div className="flex items-center gap-3 pr-10">
+              <div className="flex items-center gap-3 pr-12">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-gold/35 bg-gold/[0.1] text-gold">
                   {wallet.isVerifiedWarlord ? <Crown size={21} /> : <Wallet size={20} />}
                 </span>
@@ -210,7 +210,7 @@ export function WalletModal() {
                 </div>
                 <div className="rounded-xl border border-white/10 bg-[#0c0c10] px-3 py-2.5">
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ivory/40">Network</p>
-                  <p className="mt-1.5 flex items-center gap-2 text-sm font-semibold text-ivory">
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ivory">
                     <span
                       className={`h-2 w-2 rounded-full ${wallet.onMainnet ? 'bg-[#5fd38d]' : 'bg-[#ffb347]'}`}
                     />
@@ -230,7 +230,7 @@ export function WalletModal() {
                 <button
                   type="button"
                   onClick={copyAddress}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gold/25 px-2.5 text-[11.5px] font-semibold text-gold transition hover:bg-gold/10"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gold/25 px-2.5 text-[11.5px] font-semibold text-gold transition hover:bg-gold/10 sm:h-8"
                   aria-label="Copy wallet address"
                 >
                   {copied ? <Check size={13} /> : <Copy size={13} />}
@@ -288,7 +288,7 @@ export function WalletModal() {
             </>
           ) : (
             <>
-              <div className="flex items-center gap-3 pr-10">
+              <div className="flex items-center gap-3 pr-12">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-gold/35 bg-gold/[0.1] text-gold">
                   <Wallet size={20} />
                 </span>
@@ -346,7 +346,7 @@ export function WalletModal() {
                               href={WALLET_INSTALL_URL}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-gold/30 bg-white/[0.035] px-4 text-sm font-semibold text-ivory transition hover:border-gold/60 hover:bg-gold/[0.08]"
+                              className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-gold/30 bg-white/[0.035] px-3 text-[13px] font-semibold text-ivory transition hover:border-gold/60 hover:bg-gold/[0.08] sm:flex-1 sm:px-4 sm:text-sm"
                             >
                               Install Joey Extension
                               <ExternalLink size={14} aria-hidden="true" />

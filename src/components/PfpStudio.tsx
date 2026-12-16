@@ -52,6 +52,7 @@ import {
   hitTestOverlay,
 } from '../lib/render/pfp';
 import { drawPresetThumbnail, drawTraitThumbnail } from '../lib/render/thumbnails';
+import { preloadStickerImages, useStickerImagesReady } from '../lib/stickers';
 import type { C } from '../lib/art/primitives';
 import { CanvasStage } from './CanvasStage';
 import { ThumbCanvas } from './ThumbCanvas';
@@ -128,7 +129,7 @@ function ToolButton({
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-ivory/75 transition hover:border-gold/45 hover:text-gold disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:text-ivory/75 ${className}`}
+      className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-ivory/75 transition hover:border-gold/45 hover:text-gold disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:text-ivory/75 sm:h-9 sm:w-9 ${className}`}
     >
       {children}
     </button>
@@ -156,6 +157,7 @@ export function PfpStudio() {
   const baseSrc = state.base.kind === 'upload' ? state.base.imageDataUrl : null;
   const baseImage = useLoadedImage(baseSrc);
   const isWarlord = wallet.isWarlord;
+  const stickersReady = useStickerImagesReady();
 
   const selectedItem = state.items.find((item) => item.id === selectedId) ?? null;
   const selectedDef = selectedItem ? (TRAIT_MAP[selectedItem.traitId] ?? null) : null;
@@ -176,13 +178,14 @@ export function PfpStudio() {
 
   const draw = useCallback(
     (ctx: C, info: { preview: boolean }) => {
+      void stickersReady;
       drawPfpScene(ctx, state, baseImage, isWarlord);
       if (info.preview && selectedItem && selectedDef && !(selectedDef.vip && !isWarlord)) {
         const k = 1000 / Math.max(1, stageCanvasRef.current?.clientWidth ?? 620);
         drawPfpSelection(ctx, selectedItem, selectedDef, k);
       }
     },
-    [state, baseImage, isWarlord, selectedItem, selectedDef],
+    [state, baseImage, isWarlord, selectedItem, selectedDef, stickersReady],
   );
 
   /* --------------------------- Canvas gestures --------------------------- */
@@ -191,6 +194,10 @@ export function PfpStudio() {
     const width = canvas.getBoundingClientRect().width;
     return 1000 / Math.max(1, width);
   };
+
+  // Fingers are less precise than a mouse, so touch devices get a wider handle hit area.
+  const handleHitScale = (): number =>
+    typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 1.6 : 1;
 
   const beginDrag = (
     mode: DragMode,
@@ -225,7 +232,7 @@ export function PfpStudio() {
     const k = nativeScaleOf(event.currentTarget);
 
     if (selectedItem && selectedDef && !selectedLocked) {
-      const handle = getHandleAtPoint(selectedItem, selectedDef, point, k);
+      const handle = getHandleAtPoint(selectedItem, selectedDef, point, k, handleHitScale());
       if (handle === 'rotate') {
         beginDrag('rotate', selectedItem, point, event);
         return;
@@ -299,7 +306,7 @@ export function PfpStudio() {
     const k = nativeScaleOf(event.currentTarget);
     let cursor = 'default';
     if (selectedItem && selectedDef && !selectedLocked) {
-      const handle = getHandleAtPoint(selectedItem, selectedDef, point, k);
+      const handle = getHandleAtPoint(selectedItem, selectedDef, point, k, handleHitScale());
       if (handle === 'rotate' || handle === 'body') cursor = 'grab';
       else if (handle) cursor = 'nwse-resize';
     }
@@ -468,6 +475,7 @@ export function PfpStudio() {
       if (state.base.kind === 'upload') {
         image = await loadImageElement(state.base.imageDataUrl);
       }
+      await preloadStickerImages();
       const blob = await renderToBlob(
         (ctx) => {
           drawPfpScene(ctx, state, image, isWarlord);
@@ -498,9 +506,9 @@ export function PfpStudio() {
   /* --------------------------------- Render --------------------------------- */
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_430px]">
+    <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_430px]">
       {/* Canvas card */}
-      <Panel className="p-3 sm:p-5">
+      <Panel className="p-2.5 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
           <div>
             <Eyebrow>Live Canvas</Eyebrow>
@@ -518,7 +526,7 @@ export function PfpStudio() {
           </span>
         </div>
 
-        <div className="mx-auto w-full max-w-[640px]">
+        <div className="mx-auto w-full max-w-[640px] xl:max-w-[700px]">
           <div className="canvas-shell relative overflow-hidden rounded-2xl">
             <CanvasStage
               width={1000}
@@ -536,8 +544,9 @@ export function PfpStudio() {
               }}
             />
           </div>
-          <p className="mt-3 text-center text-[11.5px] leading-relaxed text-ivory/45">
-            Drag to move · corner handles resize · round handle rotates · hold Shift to snap to 15°
+          <p className="mt-3 px-2 text-center text-[11.5px] leading-relaxed text-ivory/45">
+            Drag to move · corner handles resize · round handle rotates
+            <span className="hidden sm:inline"> · hold Shift to snap to 15°</span>
           </p>
           {hiddenVipCount > 0 ? (
             <p className="mx-auto mt-2 max-w-md rounded-lg border border-crimson/30 bg-crimson/[0.08] px-3 py-1.5 text-center text-[11.5px] leading-snug text-[#ffb0a9]">
@@ -550,6 +559,7 @@ export function PfpStudio() {
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <Button
             variant="primary"
+            className="flex-1 sm:flex-none"
             onClick={() => void exportPfp('download')}
             loading={exporting === 'download'}
             disabled={Boolean(exporting)}
@@ -559,6 +569,7 @@ export function PfpStudio() {
           </Button>
           <Button
             variant="ghost"
+            className="flex-1 sm:flex-none"
             onClick={() => void exportPfp('copy')}
             loading={exporting === 'copy'}
             disabled={Boolean(exporting)}
@@ -569,33 +580,36 @@ export function PfpStudio() {
           <span className="mx-0.5 hidden h-6 w-px bg-white/10 sm:block" aria-hidden="true" />
           <Button
             variant="dark"
+            iconOnly
             onClick={history.undo}
             disabled={!history.canUndo || Boolean(exporting)}
-            icon={<Undo2 size={15} />}
+            icon={<Undo2 size={16} />}
             aria-label="Undo"
             title="Undo"
           >
-            Undo
+            <span className="hidden sm:inline">Undo</span>
           </Button>
           <Button
             variant="dark"
+            iconOnly
             onClick={history.redo}
             disabled={!history.canRedo || Boolean(exporting)}
-            icon={<Redo2 size={15} />}
+            icon={<Redo2 size={16} />}
             aria-label="Redo"
             title="Redo"
           >
-            Redo
+            <span className="hidden sm:inline">Redo</span>
           </Button>
           <Button
             variant="dark"
+            iconOnly
             onClick={resetCanvas}
             disabled={Boolean(exporting)}
-            icon={<RotateCcw size={14} />}
+            icon={<RotateCcw size={15} />}
             aria-label="Reset canvas"
             title="Reset canvas"
           >
-            Reset Canvas
+            <span className="hidden sm:inline">Reset Canvas</span>
           </Button>
         </div>
 
@@ -637,7 +651,7 @@ export function PfpStudio() {
       </Panel>
 
       {/* Controls */}
-      <Panel className="flex min-h-[460px] flex-col p-3 sm:p-4 lg:sticky lg:top-[134px] lg:max-h-[calc(100vh-152px)]">
+      <Panel className="flex flex-col p-3 sm:p-4 lg:sticky lg:top-[126px] lg:min-h-[460px] lg:max-h-[calc(100dvh-142px)]">
         <Segmented<PanelTab>
           value={panel}
           onChange={setPanel}
@@ -679,7 +693,9 @@ export function PfpStudio() {
                   <div key={category}>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <Eyebrow>{category}</Eyebrow>
-                      <span className="text-[10.5px] font-medium text-ivory/35">{traits.length} traits</span>
+                      <span className="text-[10.5px] font-medium text-ivory/35">
+                        {traits.length} {category === 'Stickers' ? 'stickers' : 'traits'}
+                      </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                       {traits.map((trait) => {
@@ -702,7 +718,7 @@ export function PfpStudio() {
                               <ThumbCanvas
                                 width={200}
                                 height={124}
-                                drawKey={`trait-${trait.id}`}
+                                drawKey={`trait-${trait.id}${trait.imageUrl ? (stickersReady ? '-ready' : '-loading') : ''}`}
                                 draw={TRAIT_DRAWERS[trait.id]}
                                 className={locked ? 'opacity-45' : 'opacity-95 transition group-hover:opacity-100'}
                               />
@@ -743,8 +759,8 @@ export function PfpStudio() {
                 );
               })}
               <p className="rounded-xl border border-white/10 bg-[#0c0c10] px-3 py-2.5 text-[11.5px] leading-relaxed text-ivory/45">
-                Click any trait to add it to the top layer. With a trait selected, use the handles on the canvas or
-                the controls below the canvas to flip, reorder, duplicate, or delete.
+                Click any trait or sticker to add it to the top layer. With a layer selected, use the handles on the
+                canvas or the controls below the canvas to flip, reorder, duplicate, or delete.
               </p>
             </div>
           ) : null}
@@ -981,9 +997,9 @@ export function PfpStudio() {
                                 aria-label={`Bring ${def?.name ?? 'layer'} forward`}
                                 disabled={index >= state.items.length - 1}
                                 onClick={() => moveLayer(item.id, 1)}
-                                className="flex h-7 w-7 items-center justify-center rounded-md text-ivory/50 transition hover:bg-white/[0.06] hover:text-gold disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-ivory/50"
+                                className="flex h-9 w-9 items-center justify-center rounded-md text-ivory/50 transition hover:bg-white/[0.06] hover:text-gold disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-ivory/50 sm:h-7 sm:w-7"
                               >
-                                <ArrowUp size={13} />
+                                <ArrowUp size={14} />
                               </button>
                               <button
                                 type="button"
@@ -991,9 +1007,9 @@ export function PfpStudio() {
                                 aria-label={`Send ${def?.name ?? 'layer'} backward`}
                                 disabled={index <= 0}
                                 onClick={() => moveLayer(item.id, -1)}
-                                className="flex h-7 w-7 items-center justify-center rounded-md text-ivory/50 transition hover:bg-white/[0.06] hover:text-gold disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-ivory/50"
+                                className="flex h-9 w-9 items-center justify-center rounded-md text-ivory/50 transition hover:bg-white/[0.06] hover:text-gold disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-ivory/50 sm:h-7 sm:w-7"
                               >
-                                <ArrowDown size={13} />
+                                <ArrowDown size={14} />
                               </button>
                               <button
                                 type="button"
@@ -1006,9 +1022,9 @@ export function PfpStudio() {
                                   }));
                                   if (selectedId === item.id) setSelectedId(null);
                                 }}
-                                className="flex h-7 w-7 items-center justify-center rounded-md text-ivory/50 transition hover:bg-crimson/15 hover:text-[#ff9188]"
+                                className="flex h-9 w-9 items-center justify-center rounded-md text-ivory/50 transition hover:bg-crimson/15 hover:text-[#ff9188] sm:h-7 sm:w-7"
                               >
-                                <Trash2 size={13} />
+                                <Trash2 size={14} />
                               </button>
                             </div>
                           </div>

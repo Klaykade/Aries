@@ -1,8 +1,8 @@
-const MAX_CACHED_IMAGES = 8;
+const MAX_CACHED_IMAGES = 16;
 const imageCache = new Map<string, HTMLImageElement>();
 const pendingLoads = new Map<string, Promise<HTMLImageElement>>();
 
-function cacheImage(src: string, image: HTMLImageElement): void {
+export function cacheImage(src: string, image: HTMLImageElement): void {
   imageCache.delete(src);
   imageCache.set(src, image);
   while (imageCache.size > MAX_CACHED_IMAGES) {
@@ -27,6 +27,7 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
 
   const promise = new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
+    image.crossOrigin = 'anonymous';
     image.decoding = 'async';
     image.onload = () => {
       pendingLoads.delete(src);

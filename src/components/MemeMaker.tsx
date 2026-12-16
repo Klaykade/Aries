@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type DragEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import {
@@ -13,22 +14,26 @@ import {
   Crown,
   Download,
   ExternalLink,
+  FlipHorizontal2,
   ImagePlus,
   LayoutTemplate,
   Lock,
   Redo2,
   RotateCcw,
   Share2,
+  Sparkles,
+  Trash2,
   Type,
   Undo2,
   Upload,
 } from 'lucide-react';
-import type { MemeState, MemeTemplateId } from '../types';
+import type { MemeState, MemeTemplateId, OverlayItem, Point, TraitDef } from '../types';
 import {
   INITIAL_MEME_STATE,
   MEME_TEMPLATES,
   MEME_TEMPLATE_MAP,
   RAID_TWEETS,
+  TRAIT_MAP,
 } from '../lib/constants';
 import { copyPngToClipboard, downloadBlob, renderToBlob, todayStamp } from '../lib/format';
 import { loadImageElement, processImageFile } from '../lib/images';
@@ -36,7 +41,9 @@ import { useHistory } from '../hooks/useHistory';
 import { useLoadedImage } from '../hooks/useLoadedImage';
 import { useWallet } from '../lib/wallet';
 import { MEME_H, MEME_W, drawMeme } from '../lib/render/meme';
-import { drawMemeThumbnail } from '../lib/render/thumbnails';
+import { hitTestOverlay } from '../lib/render/pfp';
+import { drawMemeThumbnail, drawTraitThumbnail } from '../lib/render/thumbnails';
+import { STICKER_TRAITS, preloadStickerImages, useStickerImagesReady } from '../lib/stickers';
 import type { C } from '../lib/art/primitives';
 import { CanvasStage } from './CanvasStage';
 import { ThumbCanvas } from './ThumbCanvas';
@@ -44,8 +51,29 @@ import { useToast } from './Toast';
 import { Button, Eyebrow, Panel, RangeControl, Spinner } from './ui';
 
 function freshMemeState(): MemeState {
-  return { ...INITIAL_MEME_STATE };
+  return { ...INITIAL_MEME_STATE, stickers: [] };
 }
+
+function makeId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `meme-sticker-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+const STICKER_DRAWERS: Record<string, (ctx: C, w: number, h: number) => void> = Object.fromEntries(
+  STICKER_TRAITS.map((trait) => [
+    trait.id,
+    (ctx: C, w: number, h: number) => drawTraitThumbnail(ctx, trait.id, w, h),
+  ]),
+);
+
+// Public stickers first, Verified Warlord VIP stickers after them.
+const MEME_STICKERS = [...STICKER_TRAITS].sort(
+  (a, b) => Number(Boolean(a.vip)) - Number(Boolean(b.vip)),
+);
 
 const MEME_DRAWERS: Record<MemeTemplateId, (ctx: C, w: number, h: number) => void> = {
   raid: (ctx, w, h) => drawMemeThumbnail(ctx, 'raid', w, h),
@@ -88,9 +116,21 @@ export function MemeMaker() {
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [copiedTweet, setCopiedTweet] = useState(false);
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
+  const [draggingSticker, setDraggingSticker] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const stickerDragRef = useRef<{
+    pointerId: number;
+    itemId: string;
+    startPoint: Point;
+    startItem: OverlayItem;
+    baseState: MemeState;
+  } | null>(null);
 
   const isWarlord = wallet.isWarlord;
+  const stickersReady = useStickerImagesReady();
+  const selectedSticker = state.stickers.find((item) => item.id === selectedStickerId) ?? null;
+  const selectedStickerDef = selectedSticker ? (TRAIT_MAP[selectedSticker.traitId] ?? null) : null;
   const template = MEME_TEMPLATE_MAP[state.templateId];
   const tweet = RAID_TWEETS[state.templateId];
   const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweet)}`;
@@ -102,12 +142,130 @@ export function MemeMaker() {
     setCopiedTweet(false);
   }, [state.templateId]);
 
+  useEffect(() => {
+    if (selectedStickerDef?.vip && !isWarlord) setSelectedStickerId(null);
+  }, [selectedStickerDef, isWarlord]);
+
   const draw = useCallback(
     (ctx: C, info: { preview: boolean }) => {
-      drawMeme(ctx, state, { preview: info.preview, isWarlord, image });
+      void stickersReady;
+      drawMeme(ctx, state, {
+        preview: info.preview,
+        isWarlord,
+        image,
+        selectedStickerId,
+      });
     },
-    [state, isWarlord, image],
+    [state, isWarlord, image, selectedStickerId, stickersReady],
   );
+
+  /* ------------------------------- Stickers ------------------------------- */
+
+  const addSticker = (def: TraitDef) => {
+    if (def.vip && !isWarlord) {
+      notify('Holder exclusive. Hold 10,000+ $ARIES or turn on Demo Warlord Mode to unlock.', 'info');
+      return;
+    }
+    const scale = def.id === 'sticker-frame-warlord' ? MEME_W / def.artW : def.initial.scale * 0.74;
+    const item: OverlayItem = {
+      id: makeId(),
+      traitId: def.id,
+      x: def.initial.x * MEME_W,
+      y: def.initial.y * MEME_H,
+      scale: Math.round(scale * 1000) / 1000,
+      rotation: 0,
+      flipX: false,
+      opacity: 1,
+    };
+    history.commit((prev) => ({ ...prev, stickers: [...prev.stickers, item] }));
+    setSelectedStickerId(item.id);
+    notify(`${def.name} added. Drag it on the card to move it.`, 'success');
+  };
+
+  const patchSelectedSticker = (changes: Partial<OverlayItem>, mergeKey?: string) => {
+    if (!selectedSticker) return;
+    history.commit(
+      (prev) => ({
+        ...prev,
+        stickers: prev.stickers.map((item) =>
+          item.id === selectedSticker.id ? { ...item, ...changes } : item,
+        ),
+      }),
+      mergeKey ? { mergeKey } : undefined,
+    );
+  };
+
+  const removeSelectedSticker = () => {
+    if (!selectedSticker) return;
+    history.commit((prev) => ({
+      ...prev,
+      stickers: prev.stickers.filter((item) => item.id !== selectedSticker.id),
+    }));
+    setSelectedStickerId(null);
+  };
+
+  const handleStickerPointerDown = (point: Point, event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    for (let i = state.stickers.length - 1; i >= 0; i -= 1) {
+      const candidate = state.stickers[i];
+      const def = TRAIT_MAP[candidate.traitId];
+      if (!def || (def.vip && !isWarlord)) continue;
+      if (hitTestOverlay(candidate, def, point)) {
+        stickerDragRef.current = {
+          pointerId: event.pointerId,
+          itemId: candidate.id,
+          startPoint: point,
+          startItem: { ...candidate },
+          baseState: state,
+        };
+        setSelectedStickerId(candidate.id);
+        setDraggingSticker(true);
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          // Pointer capture is best-effort.
+        }
+        return;
+      }
+    }
+    setSelectedStickerId(null);
+  };
+
+  const handleStickerPointerMove = (point: Point, event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const drag = stickerDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = point.x - drag.startPoint.x;
+    const dy = point.y - drag.startPoint.y;
+    history.preview((prev) => ({
+      ...prev,
+      stickers: prev.stickers.map((item) =>
+        item.id === drag.itemId
+          ? {
+              ...item,
+              x: clamp(drag.startItem.x + dx, 0, MEME_W),
+              y: clamp(drag.startItem.y + dy, 0, MEME_H),
+            }
+          : item,
+      ),
+    }));
+  };
+
+  const finishStickerDrag = (event: ReactPointerEvent<HTMLCanvasElement>, commit: boolean) => {
+    const drag = stickerDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    stickerDragRef.current = null;
+    setDraggingSticker(false);
+    try {
+      event.currentTarget.releasePointerCapture(drag.pointerId);
+    } catch {
+      // Capture may already be released.
+    }
+    if (!commit) {
+      history.preview(drag.baseState);
+      return;
+    }
+    history.commitPreview(drag.baseState);
+  };
 
   /* ------------------------------- Template ------------------------------- */
 
@@ -187,6 +345,7 @@ export function MemeMaker() {
 
   const resetCanvas = () => {
     history.commit(() => freshMemeState());
+    setSelectedStickerId(null);
     notify('Meme canvas reset to the Raid Time template.', 'info');
   };
 
@@ -198,6 +357,7 @@ export function MemeMaker() {
       if (state.imageDataUrl) {
         loaded = await loadImageElement(state.imageDataUrl);
       }
+      await preloadStickerImages();
       const blob = await renderToBlob(
         (ctx) => {
           drawMeme(ctx, state, { preview: false, isWarlord, image: loaded });
@@ -237,9 +397,9 @@ export function MemeMaker() {
       : 'Public tier · corner watermark';
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_336px_326px]">
+    <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_336px_326px]">
       {/* Canvas card */}
-      <Panel className="p-3 sm:p-5">
+      <Panel className="p-2.5 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
           <div>
             <Eyebrow>Live Canvas</Eyebrow>
@@ -262,18 +422,26 @@ export function MemeMaker() {
             <CanvasStage
               width={MEME_W}
               height={MEME_H}
-              ariaLabel={`${template.name} meme canvas with top and bottom Impact captions.`}
+              ariaLabel={`${template.name} meme canvas with top and bottom Impact captions. Drag a sticker to move it.`}
               draw={draw}
+              cursor={draggingSticker ? 'grabbing' : 'default'}
+              touchAction="pan-y"
+              onPointerDown={handleStickerPointerDown}
+              onPointerMove={handleStickerPointerMove}
+              onPointerUp={(_point, event) => finishStickerDrag(event, true)}
+              onPointerCancel={(_point, event) => finishStickerDrag(event, false)}
             />
           </div>
           <p className="mt-3 text-center text-[11.5px] leading-relaxed text-ivory/45">
-            Top and bottom captions auto-fit in bold Impact style · edit the words in the panel
+            Top and bottom captions auto-fit in bold Impact style · tap a sticker on the card to select it, then drag
+            to move it
           </p>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <Button
             variant="primary"
+            className="flex-1 sm:flex-none"
             onClick={() => void exportMeme('download')}
             loading={exporting === 'download'}
             disabled={Boolean(exporting)}
@@ -283,6 +451,7 @@ export function MemeMaker() {
           </Button>
           <Button
             variant="ghost"
+            className="flex-1 sm:flex-none"
             onClick={() => void exportMeme('copy')}
             loading={exporting === 'copy'}
             disabled={Boolean(exporting)}
@@ -293,46 +462,50 @@ export function MemeMaker() {
           <span className="mx-0.5 hidden h-6 w-px bg-white/10 sm:block" aria-hidden="true" />
           <Button
             variant="dark"
+            iconOnly
             onClick={history.undo}
             disabled={!history.canUndo || Boolean(exporting)}
-            icon={<Undo2 size={15} />}
+            icon={<Undo2 size={16} />}
             aria-label="Undo"
             title="Undo"
           >
-            Undo
+            <span className="hidden sm:inline">Undo</span>
           </Button>
           <Button
             variant="dark"
+            iconOnly
             onClick={history.redo}
             disabled={!history.canRedo || Boolean(exporting)}
-            icon={<Redo2 size={15} />}
+            icon={<Redo2 size={16} />}
             aria-label="Redo"
             title="Redo"
           >
-            Redo
+            <span className="hidden sm:inline">Redo</span>
           </Button>
           <Button
             variant="dark"
+            iconOnly
             onClick={resetCanvas}
             disabled={Boolean(exporting)}
-            icon={<RotateCcw size={14} />}
+            icon={<RotateCcw size={15} />}
             aria-label="Reset canvas"
             title="Reset canvas"
           >
-            Reset Canvas
+            <span className="hidden sm:inline">Reset Canvas</span>
           </Button>
         </div>
 
         <div className="mx-auto mt-4 flex max-w-lg items-start gap-2.5 rounded-xl border border-gold/20 bg-gold/[0.05] px-3.5 py-2.5 text-[12px] leading-relaxed text-ivory/60">
           <Share2 size={15} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" />
           <span>
-            The raid text sits next to the canvas. Copy it, download your card, then attach the PNG in the X composer.
+            The Raid Broadcast panel holds the ready-to-post text. Copy it, download your card, then attach the PNG in
+            the X composer.
           </span>
         </div>
       </Panel>
 
       {/* Controls */}
-      <Panel className="flex flex-col p-3 sm:p-4">
+      <Panel className="flex flex-col p-3 sm:p-4 lg:min-h-[460px]">
         <div className="space-y-6">
           {/* Templates */}
           <section>
@@ -409,6 +582,147 @@ export function MemeMaker() {
               Captions render in uppercase Impact-style lettering with a heavy black outline. On preset scenes the top
               line is forged gold and the bottom line is ivory.
             </p>
+          </section>
+
+          {/* Stickers */}
+          <section>
+            <div className="mb-2 flex items-center gap-2">
+              <Sparkles size={14} className="text-gold" aria-hidden="true" />
+              <Eyebrow>Stickers</Eyebrow>
+              <span className="ml-auto text-[10.5px] font-medium text-ivory/35">
+                {MEME_STICKERS.length} overlays
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {MEME_STICKERS.map((sticker) => {
+                const locked = Boolean(sticker.vip && !isWarlord);
+                return (
+                  <button
+                    key={sticker.id}
+                    type="button"
+                    onClick={() => addSticker(sticker)}
+                    title={
+                      locked
+                        ? 'Locked · hold 10,000+ $ARIES or enable Demo Warlord Mode'
+                        : `Add ${sticker.name} sticker`
+                    }
+                    aria-label={`Add ${sticker.name} sticker${locked ? ' (locked, holder exclusive)' : ''}`}
+                    className={`group flex flex-col overflow-hidden rounded-xl border text-left transition ${
+                      locked
+                        ? 'border-crimson/30 bg-[#0f0c0f] hover:border-crimson/55'
+                        : 'border-white/10 bg-[#0d0d11] hover:border-gold/55 hover:bg-[#111116]'
+                    }`}
+                  >
+                    <div className="relative w-full overflow-hidden bg-[radial-gradient(ellipse_at_center,#29262f,#0c0c10_78%)]">
+                      <ThumbCanvas
+                        width={200}
+                        height={112}
+                        drawKey={`meme-sticker-${sticker.id}${stickersReady ? '-ready' : '-loading'}`}
+                        draw={STICKER_DRAWERS[sticker.id]}
+                        className={
+                          locked
+                            ? 'opacity-45'
+                            : 'opacity-95 transition group-hover:opacity-100'
+                        }
+                      />
+                      {sticker.vip ? (
+                        <span
+                          className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                            locked
+                              ? 'border-crimson/50 bg-[#1a0a0d]/92 text-[#ff9a8f]'
+                              : 'border-gold/55 bg-[#1a1408]/92 text-gold'
+                          }`}
+                        >
+                          {locked ? <Lock size={9} aria-hidden="true" /> : <Crown size={9} aria-hidden="true" />}
+                          VIP
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="block p-2.5 text-[11.5px] font-semibold leading-snug text-ivory/90">
+                      {sticker.name}
+                      {locked ? (
+                        <span className="mt-1 block text-[10.5px] font-medium leading-snug text-[#ff9a8f]/80">
+                          Holder exclusive · 10,000 $ARIES
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedSticker && selectedStickerDef ? (
+              <div className="mt-3 space-y-3.5 rounded-2xl border border-gold/20 bg-[#0d0d11] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-[12px] font-semibold text-ivory/85">
+                    Selected · {selectedStickerDef.name}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={removeSelectedSticker}
+                    className="shrink-0 rounded-md border border-crimson/35 px-2 py-1 text-[11px] font-semibold text-[#ff9a8f] transition hover:bg-crimson/15"
+                  >
+                    Remove
+                  </button>
+                </div>
+                <RangeControl
+                  label="Size"
+                  value={Math.round(selectedSticker.scale * 100)}
+                  min={20}
+                  max={180}
+                  onChange={(value) =>
+                    patchSelectedSticker({ scale: value / 100 }, `meme-sticker-scale-${selectedSticker.id}`)
+                  }
+                  formatValue={(value) => `${value}%`}
+                />
+                <RangeControl
+                  label="Rotation"
+                  value={Math.round((selectedSticker.rotation * 180) / Math.PI)}
+                  min={-180}
+                  max={180}
+                  onChange={(value) =>
+                    patchSelectedSticker(
+                      { rotation: (value * Math.PI) / 180 },
+                      `meme-sticker-rotate-${selectedSticker.id}`,
+                    )
+                  }
+                  formatValue={(value) => `${value}°`}
+                />
+                <RangeControl
+                  label="Opacity"
+                  value={Math.round(selectedSticker.opacity * 100)}
+                  min={20}
+                  max={100}
+                  onChange={(value) =>
+                    patchSelectedSticker({ opacity: value / 100 }, `meme-sticker-opacity-${selectedSticker.id}`)
+                  }
+                  formatValue={(value) => `${value}%`}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="dark"
+                    size="sm"
+                    icon={<FlipHorizontal2 size={14} />}
+                    onClick={() => patchSelectedSticker({ flipX: !selectedSticker.flipX })}
+                  >
+                    Flip
+                  </Button>
+                  <Button
+                    variant="dark"
+                    size="sm"
+                    icon={<Trash2 size={14} />}
+                    onClick={removeSelectedSticker}
+                  >
+                    Delete sticker
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-2.5 text-[11.5px] leading-relaxed text-ivory/42">
+                Click a sticker to place it on the card. Drag it on the canvas to move it, then tune size, rotation,
+                opacity, and flip here. VIP stickers unlock when you hold 10,000+ $ARIES or turn on Demo Warlord Mode.
+              </p>
+            )}
           </section>
 
           {/* Background image */}
@@ -499,7 +813,7 @@ export function MemeMaker() {
       </Panel>
 
       {/* Raid deck */}
-      <Panel className="flex flex-col p-4 sm:p-5 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-[134px]">
+      <Panel className="nice-scroll flex flex-col p-4 sm:p-5 lg:col-span-2 xl:sticky xl:top-[126px] xl:col-span-1 xl:max-h-[calc(100dvh-142px)] xl:self-start xl:overflow-y-auto">
         <div className="flex flex-wrap items-center gap-2">
           <Share2 size={15} className="text-gold" aria-hidden="true" />
           <Eyebrow>Raid Broadcast</Eyebrow>

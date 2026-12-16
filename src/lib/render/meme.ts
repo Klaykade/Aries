@@ -1,6 +1,7 @@
-import type { MemeState } from '../../types';
+import type { MemeState, OverlayItem, TraitDef } from '../../types';
+import { TRAIT_MAP } from '../constants';
 import { drawMemeScene } from '../art/memeArt';
-import { drawWatermark } from '../art/pfpArt';
+import { drawTraitArt, drawWatermark } from '../art/pfpArt';
 import {
   fitWrappedText,
   linearGradient,
@@ -17,6 +18,37 @@ export interface MemeDrawOptions {
   preview: boolean;
   isWarlord: boolean;
   image: HTMLImageElement | null;
+  selectedStickerId?: string | null;
+}
+
+function drawStickerItem(ctx: C, item: OverlayItem, def: TraitDef): void {
+  ctx.save();
+  ctx.globalAlpha *= item.opacity;
+  ctx.translate(item.x, item.y);
+  ctx.rotate(item.rotation);
+  ctx.scale(item.flipX ? -item.scale : item.scale, item.scale);
+  ctx.translate(-def.artW / 2, -def.artH / 2);
+  drawTraitArt(ctx, item.traitId);
+  ctx.restore();
+}
+
+/** Preview-only dashed frame around the selected meme sticker. */
+function drawStickerSelection(ctx: C, item: OverlayItem, def: TraitDef): void {
+  const w = def.artW * item.scale;
+  const h = def.artH * item.scale;
+  ctx.save();
+  ctx.translate(item.x, item.y);
+  ctx.rotate(item.rotation);
+  ctx.setLineDash([14, 9]);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+  ctx.lineWidth = 9;
+  ctx.strokeRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = '#F5C542';
+  ctx.lineWidth = 3.5;
+  ctx.strokeRect(-w / 2, -h / 2, w, h);
+  ctx.setLineDash([]);
+  ctx.restore();
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -148,10 +180,22 @@ export function drawMeme(ctx: C, state: MemeState, options: MemeDrawOptions): vo
     drawMemeScene(ctx, state.templateId);
   }
 
+  // Sticker overlays sit above the picture and below the captions.
+  for (const item of state.stickers) {
+    const def = TRAIT_MAP[item.traitId];
+    if (!def || (def.vip && !options.isWarlord)) continue;
+    drawStickerItem(ctx, item, def);
+  }
+
   // Classic top and bottom Impact captions.
   drawImpactBlock(ctx, state.topText, 100, 178, 98, themed, true, themed);
   drawImpactBlock(ctx, state.bottomText, 950, 168, 92, themed, false, themed);
 
   if (!options.isWarlord) drawWatermark(ctx, MEME_W, MEME_H, 'meme');
+  if (options.preview && options.selectedStickerId) {
+    const selected = state.stickers.find((item) => item.id === options.selectedStickerId);
+    const def = selected ? TRAIT_MAP[selected.traitId] : undefined;
+    if (selected && def && !(def.vip && !options.isWarlord)) drawStickerSelection(ctx, selected, def);
+  }
   ctx.restore();
 }

@@ -30,6 +30,7 @@ npm run dev                  # http://localhost:3000
 | `npm run build` | Type check and build the static site to `dist/` |
 | `npm run preview` | Serve the built site on port 3000 |
 | `npm run typecheck` | Type check only |
+| `npm run deploy:pages` | Build for GitHub Pages and push to the `gh-pages` branch |
 
 There is no automated test suite. Use `npm run typecheck`, `npm run build`, and a
 manual pass in the browser.
@@ -62,6 +63,23 @@ manual build settings.
 The same `dist/` folder also works on any static host (Cloudflare Pages,
 Netlify, GitHub Pages, or an object store plus CDN). The three modes are tabs
 inside one page, so no rewrite rules are needed.
+
+## GitHub Pages mirror
+
+The mirror at `https://klaykade.github.io/Aries/` is built from the `gh-pages`
+branch. Run one command after every code change:
+
+```bash
+npm run deploy:pages
+```
+
+It builds with `VITE_BASE=/Aries/` and
+`VITE_APP_URL=https://klaykade.github.io/Aries`, copies `dist/` to the
+`gh-pages` branch, and pushes it. It does not change the Vercel deploy; Vercel
+still builds from the source branch with base `/`. Push your source branch too
+so Vercel gets the same code. The script uses `GITHUB_TOKEN` if it is set or in
+`.env.local`; otherwise it uses your normal git login. To change the repo or
+URL, set `GH_PAGES_REMOTE`, `GH_PAGES_BASE`, or `GH_PAGES_URL`.
 
 ## Before you publish
 

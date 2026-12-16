@@ -48,7 +48,12 @@ export default defineConfig(({ mode }) => {
     (env.VITE_APP_URL ?? '').trim() || (vercelHost ? `https://${vercelHost}` : '')
   ).replace(/\/+$/, '');
 
+  // Sub-path hosts (like GitHub Pages at /Aries/) need a matching base path.
+  const rawBase = (env.VITE_BASE ?? '').trim() || '/';
+  const base = `/${rawBase.replace(/^\/+|\/+$/g, '')}/`;
+
   return {
+    base,
     plugins: [react(), tailwindcss(), siteUrlPlugin(siteUrl)],
     server: {
       host: '0.0.0.0',

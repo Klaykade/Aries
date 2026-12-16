@@ -19,6 +19,9 @@ export const ARIES_ISSUER = 'r4vGRsjjPfrNTU4oK73et7ncVdLEzXu3ei';
 export const WARLORD_THRESHOLD = 10_000;
 export const XRPL_MAINNET = 'xrpl:0';
 
+/** Prefix public asset paths with the Vite base path (needed for sub-path hosts like GitHub Pages). */
+const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`;
+
 export const XRPL_ENDPOINTS = Array.from(
   new Set([import.meta.env.VITE_XRPL_WSS, 'wss://xrplcluster.com', 'wss://s1.ripple.com'].filter(Boolean)),
 ) as string[];
@@ -40,7 +43,7 @@ export const TRAITS: TraitDef[] = [
     category: 'Stickers',
     artW: 1024,
     artH: 1024,
-    imageUrl: '/assets/stickers/horns-gold.png',
+    imageUrl: asset('/assets/stickers/horns-gold.png'),
     thumbCrop: [0.04, 0.26, 0.92, 0.49],
     initial: { x: 0.5, y: 0.33, scale: 1.0 },
     hint: 'Sticker drop 01 · engraved gold ram horns.',
@@ -51,7 +54,7 @@ export const TRAITS: TraitDef[] = [
     category: 'Stickers',
     artW: 1024,
     artH: 1024,
-    imageUrl: '/assets/stickers/crown-laurel.png',
+    imageUrl: asset('/assets/stickers/crown-laurel.png'),
     thumbCrop: [0.05, 0.3, 0.9, 0.4],
     initial: { x: 0.5, y: 0.345, scale: 0.84 },
     hint: 'Sticker drop 02 · wide laurel half-wreath with ruby.',
@@ -62,7 +65,7 @@ export const TRAITS: TraitDef[] = [
     category: 'Stickers',
     artW: 1024,
     artH: 1024,
-    imageUrl: '/assets/stickers/eyes-fire.png',
+    imageUrl: asset('/assets/stickers/eyes-fire.png'),
     thumbCrop: [0.02, 0.12, 0.96, 0.59],
     initial: { x: 0.5, y: 0.55, scale: 0.68 },
     hint: 'Sticker drop 03 · blazing golden gaze.',
@@ -73,7 +76,7 @@ export const TRAITS: TraitDef[] = [
     category: 'Stickers',
     artW: 1024,
     artH: 1024,
-    imageUrl: '/assets/stickers/frame-warlord.png',
+    imageUrl: asset('/assets/stickers/frame-warlord.png'),
     thumbCrop: [0.02, 0.01, 0.96, 0.97],
     initial: { x: 0.5, y: 0.5, scale: 1.0 },
     hint: 'Sticker drop 04 · circular ram border.',
@@ -95,7 +98,7 @@ export const TRAITS: TraitDef[] = [
     vip: true,
     artW: 1024,
     artH: 1024,
-    imageUrl: '/assets/stickers/helmet-warlord.png',
+    imageUrl: asset('/assets/stickers/helmet-warlord.png'),
     thumbCrop: [0.08, 0.04, 0.84, 0.92],
     initial: { x: 0.5, y: 0.47, scale: 0.62 },
     hint: 'Holder exclusive. Ram-horned helm with crimson plume.',
@@ -116,7 +119,7 @@ export const TRAITS: TraitDef[] = [
     vip: true,
     artW: 1024,
     artH: 1024,
-    imageUrl: '/assets/stickers/horns-flaming.png',
+    imageUrl: asset('/assets/stickers/horns-flaming.png'),
     thumbCrop: [0.05, 0.05, 0.9, 0.76],
     initial: { x: 0.5, y: 0.33, scale: 0.95 },
     hint: 'Holder exclusive. Crowned in living fire.',
@@ -166,7 +169,7 @@ export const TRAITS: TraitDef[] = [
     vip: true,
     artW: 1024,
     artH: 1024,
-    imageUrl: '/assets/stickers/armor-pauldrons.png',
+    imageUrl: asset('/assets/stickers/armor-pauldrons.png'),
     thumbCrop: [0.02, 0.17, 0.96, 0.65],
     initial: { x: 0.5, y: 0.79, scale: 0.78 },
     hint: 'Holder exclusive. Ram-crested Roman shoulder armour.',
@@ -215,7 +218,7 @@ export const TRAITS: TraitDef[] = [
     vip: true,
     artW: 1024,
     artH: 1024,
-    imageUrl: '/assets/stickers/badge-warlord.png',
+    imageUrl: asset('/assets/stickers/badge-warlord.png'),
     thumbCrop: [0.02, 0.1, 0.96, 0.85],
     initial: { x: 0.84, y: 0.17, scale: 0.36 },
     hint: 'Holder exclusive. The mark of a Verified Warlord.',

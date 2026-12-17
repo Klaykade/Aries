@@ -27,8 +27,9 @@ import {
   Undo2,
   Upload,
 } from 'lucide-react';
-import type { OverlayItem, PfpFilters, PfpState, Point, PresetId, TraitDef } from '../types';
+import type { BaseId, OverlayItem, PfpFilters, PfpState, Point, PresetId, TraitDef } from '../types';
 import {
+  BASES,
   INITIAL_PFP_STATE,
   PRESETS,
   TRAIT_CATEGORIES,
@@ -51,9 +52,10 @@ import {
   getHandleAtPoint,
   hitTestOverlay,
 } from '../lib/render/pfp';
-import { drawPresetThumbnail, drawTraitThumbnail } from '../lib/render/thumbnails';
+import { drawBaseThumbnail, drawPresetThumbnail, drawTraitThumbnail } from '../lib/render/thumbnails';
 import { preloadStickerImages, useStickerImagesReady } from '../lib/stickers';
 import { useBackgroundImagesReady } from '../lib/backgrounds';
+import { preloadBaseImages, useBaseImagesReady } from '../lib/bases';
 import type { C } from '../lib/art/primitives';
 import { CanvasStage } from './CanvasStage';
 import { ThumbCanvas } from './ThumbCanvas';
@@ -87,6 +89,17 @@ const PRESET_DRAWERS: Record<PresetId, (ctx: C, w: number, h: number) => void> =
   citadel: (ctx, w, h) => drawPresetThumbnail(ctx, 'citadel', w, h),
 };
 
+const BASE_DRAWERS: Record<BaseId, (ctx: C, w: number, h: number) => void> = {
+  ivory: (ctx, w, h) => drawBaseThumbnail(ctx, 'ivory', w, h),
+  obsidian: (ctx, w, h) => drawBaseThumbnail(ctx, 'obsidian', w, h),
+  crimson: (ctx, w, h) => drawBaseThumbnail(ctx, 'crimson', w, h),
+  azure: (ctx, w, h) => drawBaseThumbnail(ctx, 'azure', w, h),
+  emerald: (ctx, w, h) => drawBaseThumbnail(ctx, 'emerald', w, h),
+  amethyst: (ctx, w, h) => drawBaseThumbnail(ctx, 'amethyst', w, h),
+  solar: (ctx, w, h) => drawBaseThumbnail(ctx, 'solar', w, h),
+  frost: (ctx, w, h) => drawBaseThumbnail(ctx, 'frost', w, h),
+};
+
 const TRAIT_DRAWERS: Record<string, (ctx: C, w: number, h: number) => void> = Object.fromEntries(
   TRAITS.map((trait) => [trait.id, (ctx: C, w: number, h: number) => drawTraitThumbnail(ctx, trait.id, w, h)]),
 );
@@ -94,6 +107,7 @@ const TRAIT_DRAWERS: Record<string, (ctx: C, w: number, h: number) => void> = Ob
 function freshPfpState(): PfpState {
   const initial = INITIAL_PFP_STATE;
   return {
+    baseId: initial.baseId,
     base:
       initial.base.kind === 'preset'
         ? { kind: 'preset', presetId: initial.base.presetId }
@@ -162,6 +176,7 @@ export function PfpStudio() {
   const isWarlord = wallet.isWarlord;
   const stickersReady = useStickerImagesReady();
   const backgroundsReady = useBackgroundImagesReady();
+  const basesReady = useBaseImagesReady();
 
   const selectedItem = state.items.find((item) => item.id === selectedId) ?? null;
   const selectedDef = selectedItem ? (TRAIT_MAP[selectedItem.traitId] ?? null) : null;
@@ -196,13 +211,14 @@ export function PfpStudio() {
     (ctx: C, info: { preview: boolean }) => {
       void stickersReady;
       void backgroundsReady;
+      void basesReady;
       drawPfpScene(ctx, state, baseImage, isWarlord);
       if (info.preview && selectedItem && selectedDef && !(selectedDef.vip && !isWarlord)) {
         const k = 1000 / Math.max(1, stageCanvasRef.current?.clientWidth ?? 620);
         drawPfpSelection(ctx, selectedItem, selectedDef, k);
       }
     },
-    [state, baseImage, isWarlord, selectedItem, selectedDef, stickersReady, backgroundsReady],
+    [state, baseImage, isWarlord, selectedItem, selectedDef, stickersReady, backgroundsReady, basesReady],
   );
 
   /* --------------------------- Canvas gestures --------------------------- */
@@ -445,6 +461,10 @@ export function PfpStudio() {
     history.commit((prev) => ({ ...prev, base: { kind: 'preset', presetId } }));
   };
 
+  const chooseBase = (baseId: BaseId) => {
+    history.commit((prev) => ({ ...prev, baseId }));
+  };
+
   const handleFile = async (file: File) => {
     setUploading(true);
     try {
@@ -498,6 +518,7 @@ export function PfpStudio() {
         image = await loadImageElement(state.base.imageDataUrl);
       }
       await preloadStickerImages();
+      await preloadBaseImages();
       const blob = await renderToBlob(
         (ctx) => {
           drawPfpScene(ctx, state, image, isWarlord);
@@ -789,6 +810,52 @@ export function PfpStudio() {
 
           {panel === 'base' ? (
             <div className="space-y-5">
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <Eyebrow>Character Bases</Eyebrow>
+                  <span className="text-[10.5px] font-medium text-ivory/35">8 bases · in front of background</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {BASES.map((base) => {
+                    const active = state.baseId === base.id;
+                    return (
+                      <button
+                        key={base.id}
+                        type="button"
+                        onClick={() => chooseBase(base.id)}
+                        aria-pressed={active}
+                        title={`Use ${base.name} base`}
+                        aria-label={`Use ${base.name} base`}
+                        className={`group overflow-hidden rounded-xl border text-left transition ${
+                          active
+                            ? 'border-gold/65 bg-gold/[0.07] shadow-[0_0_0_1px_rgba(245,197,66,0.25)]'
+                            : 'border-white/10 bg-[#0d0d11] hover:border-gold/45'
+                        }`}
+                      >
+                        <div className="relative w-full overflow-hidden">
+                          <ThumbCanvas
+                            width={200}
+                            height={160}
+                            drawKey={`base-${base.id}-${basesReady ? 'ready' : 'loading'}`}
+                            draw={BASE_DRAWERS[base.id]}
+                            className="opacity-95 transition group-hover:opacity-100"
+                          />
+                          {active ? (
+                            <span className="absolute right-2 top-2 rounded-full border border-gold/60 bg-[#140f05]/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-gold">
+                              Active
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="p-2.5">
+                          <p className="text-[12px] font-semibold leading-snug text-ivory/92">{base.name}</p>
+                          <p className="mt-1 text-[10.5px] leading-snug text-ivory/42">{base.tagline}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <Eyebrow>Background Presets</Eyebrow>

@@ -1,6 +1,7 @@
-import type { BackgroundId, BannerState, BannerTemplateId, MemeTemplateId, PresetId } from '../../types';
-import { BANNER_BACKGROUND_MAP, BANNER_TEMPLATE_MAP, PRESET_MAP, TRAIT_MAP } from '../constants';
+import type { BackgroundId, BannerState, BannerTemplateId, BaseId, MemeTemplateId, PresetId } from '../../types';
+import { BANNER_BACKGROUND_MAP, BANNER_TEMPLATE_MAP, BASE_MAP, PRESET_MAP, TRAIT_MAP } from '../constants';
 import { drawImageCover, getBackgroundImage } from '../backgrounds';
+import { getBaseImage } from '../bases';
 import { drawBannerScene } from '../art/bannerArt';
 import { drawMemeScene } from '../art/memeArt';
 import { drawPreset, drawTraitArt } from '../art/pfpArt';
@@ -23,6 +24,32 @@ export function drawPresetThumbnail(ctx: C, presetId: PresetId, w: number, h: nu
     drawImageCover(ctx, image, 0, 0, 1000, 1000);
   } else {
     drawPreset(ctx, presetId);
+  }
+  ctx.restore();
+}
+
+/** Character base preview for the PFP Studio base picker. */
+export function drawBaseThumbnail(ctx: C, baseId: BaseId, w: number, h: number): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.clip();
+  const bg = ctx.createRadialGradient(w / 2, h * 0.45, 4, w / 2, h / 2, Math.max(w, h) * 0.7);
+  bg.addColorStop(0, '#3a3346');
+  bg.addColorStop(1, '#0c0c10');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+  const image = getBaseImage(baseId);
+  if (image) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    drawImageCover(ctx, image, 0, -h * 0.04, w, h * 1.06);
+  } else {
+    ctx.fillStyle = 'rgba(248,249,250,0.35)';
+    ctx.font = `600 ${Math.max(10, Math.round(h * 0.11))}px "Inter", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(BASE_MAP[baseId]?.name ?? 'Base', w / 2, h / 2);
   }
   ctx.restore();
 }

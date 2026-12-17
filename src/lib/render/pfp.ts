@@ -1,6 +1,7 @@
 import type { OverlayItem, PfpState, Point, TraitDef } from '../../types';
-import { PRESET_MAP, TRAIT_MAP } from '../constants';
+import { BASE_MAP, PRESET_MAP, TRAIT_MAP } from '../constants';
 import { getBackgroundImage } from '../backgrounds';
+import { getBaseImage } from '../bases';
 import { drawPreset, drawTraitArt, drawWatermark } from '../art/pfpArt';
 import { drawDiamond, roundRectPath, type C } from '../art/primitives';
 
@@ -87,10 +88,13 @@ function buildBaseLayer(
   const presetId =
     requestedPreset && !(PRESET_MAP[requestedPreset]?.vip && !isWarlord) ? requestedPreset : null;
   const presetImage = presetId ? getBackgroundImage(PRESET_MAP[presetId].imageUrl) : null;
+  const baseId = BASE_MAP[state.baseId] ? state.baseId : 'ivory';
+  const mascotImage = getBaseImage(baseId);
   const baseKey =
-    state.base.kind === 'preset'
+    (state.base.kind === 'preset'
       ? `preset:${presetId ?? 'arena'}:${presetImage ? 'img' : 'art'}:${isWarlord ? 'v' : 'p'}`
-      : `upload:${state.base.imageDataUrl.length}:${state.base.imageDataUrl.slice(-64)}:${image?.naturalWidth ?? 0}x${image?.naturalHeight ?? 0}`;
+      : `upload:${state.base.imageDataUrl.length}:${state.base.imageDataUrl.slice(-64)}:${image?.naturalWidth ?? 0}x${image?.naturalHeight ?? 0}`) +
+    `|character:${baseId}:${mascotImage ? 'img' : 'none'}`;
   const key = `${baseKey}|${JSON.stringify(state.filters)}`;
   if (baseCache && baseCache.key === key) return baseCache.canvas;
 
@@ -122,6 +126,15 @@ function buildBaseLayer(
   } else {
     ctx.fillStyle = '#0F0F14';
     ctx.fillRect(0, 0, size, size);
+  }
+
+  // The mascot base always draws in front of the background layer and under stickers.
+  if (mascotImage) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    drawCover(ctx, mascotImage, 0, 0, size, size);
+    ctx.restore();
   }
 
   baseCache = { key, canvas };

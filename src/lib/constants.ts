@@ -1,5 +1,6 @@
 import type {
   BannerColor,
+  BaseId,
   BannerFont,
   BannerState,
   BannerTemplateId,
@@ -57,6 +58,27 @@ export const BANNER_BACKGROUNDS: BackgroundDef[] = [
 ];
 
 export const BANNER_BACKGROUND_MAP = Object.fromEntries(BANNER_BACKGROUNDS.map((bg) => [bg.id, bg])) as Record<BackgroundId, BackgroundDef>;
+
+export interface BaseDef {
+  id: BaseId;
+  name: string;
+  tagline: string;
+  imageUrl: string;
+}
+
+/** Mascot character bases, drawn in front of the background layer and under stickers. */
+export const BASES: BaseDef[] = [
+  { id: 'ivory', name: 'Ivory Warlord', tagline: 'White fur · gold armor · crimson cape', imageUrl: asset('/assets/mascots/base-ivory.png') },
+  { id: 'obsidian', name: 'Obsidian Warlord', tagline: 'Charcoal fur · black armor · gold trim', imageUrl: asset('/assets/mascots/base-obsidian.png') },
+  { id: 'crimson', name: 'Crimson Warlord', tagline: 'Red fur · bronze armor · ember eyes', imageUrl: asset('/assets/mascots/base-crimson.png') },
+  { id: 'azure', name: 'Azure Warlord', tagline: 'Blue fur · silver armor · blue cape', imageUrl: asset('/assets/mascots/base-azure.png') },
+  { id: 'emerald', name: 'Emerald Warlord', tagline: 'Green fur · gold armor · green cape', imageUrl: asset('/assets/mascots/base-emerald.png') },
+  { id: 'amethyst', name: 'Amethyst Warlord', tagline: 'Violet fur · dark gold armor · purple cape', imageUrl: asset('/assets/mascots/base-amethyst.png') },
+  { id: 'solar', name: 'Solar Warlord', tagline: 'Golden fur · bronze horns · orange cape', imageUrl: asset('/assets/mascots/base-solar.png') },
+  { id: 'frost', name: 'Frost Warlord', tagline: 'Ice-blue fur · silver armor · ice cape', imageUrl: asset('/assets/mascots/base-frost.png') },
+];
+
+export const BASE_MAP = Object.fromEntries(BASES.map((base) => [base.id, base])) as Record<BaseId, BaseDef>;
 
 export const TRAIT_CATEGORIES: TraitCategory[] = ['Stickers', 'Horns & Crowns', 'Eyes & Aura', 'Armor & Frames'];
 
@@ -253,6 +275,7 @@ export const TRAITS: TraitDef[] = [
 export const TRAIT_MAP: Record<string, TraitDef> = Object.fromEntries(TRAITS.map((t) => [t.id, t]));
 
 export const INITIAL_PFP_STATE: PfpState = {
+  baseId: 'ivory',
   base: { kind: 'preset', presetId: 'arena' },
   items: [
     {

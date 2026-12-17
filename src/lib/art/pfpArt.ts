@@ -23,7 +23,6 @@ import {
   roundRectPath,
   type C,
 } from './primitives';
-import { RAM_PALETTES, drawRamMascot } from './ram';
 import {
   drawAuspiciousCloud,
   drawColumn,
@@ -163,8 +162,6 @@ function drawArenaPreset(ctx: C): void {
   ctx.stroke();
   ctx.restore();
 
-  drawRamMascot(ctx, 500, 548, 286, RAM_PALETTES.arena, { haloStrength: 1.05 });
-
   // Light shafts and dust.
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
@@ -264,8 +261,6 @@ function drawTemplePreset(ctx: C): void {
   drawLantern(ctx, 832, 48, 74, { glowStrength: 0.9 });
   drawLantern(ctx, 292, 8, 46, { glowStrength: 0.65 });
   drawLantern(ctx, 708, 8, 46, { glowStrength: 0.65 });
-
-  drawRamMascot(ctx, 500, 548, 286, RAM_PALETTES.temple, { haloStrength: 0.9 });
 
   // Gold petals and embers.
   drawGoldParticles(ctx, 202, 70, 20, 80, 960, 860, ['#F5C542', '#FFE3A0', '#FF6B57', '#D4AF37'], 1.4, 5, 0.76);
@@ -412,8 +407,6 @@ function drawForgePreset(ctx: C): void {
     ctx.stroke();
   }
   ctx.restore();
-
-  drawRamMascot(ctx, 500, 548, 286, RAM_PALETTES.forge, { haloStrength: 1.25 });
 
   // Sparks and embers rising from the forge.
   const random = makeRng(404);
@@ -565,8 +558,6 @@ function drawCelestialPreset(ctx: C): void {
   }
   for (const [x, y] of stars) drawStar4(ctx, x, y, 13, '#FFF4C9', 0.95);
   ctx.restore();
-
-  drawRamMascot(ctx, 500, 548, 286, RAM_PALETTES.celestial, { haloStrength: 1.0 });
 
   drawGoldParticles(ctx, 808, 55, 20, 20, 960, 900, ['#FFF7DD', '#F5C542', '#B8C7FF'], 1.4, 4.6, 0.85);
   drawVignette(ctx, 1000, 1000, 0.72, '#020208');

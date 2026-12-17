@@ -4,6 +4,8 @@ export type BackgroundId = 'arena' | 'temple' | 'forge' | 'constellation' | 'thr
 
 export type PresetId = BackgroundId;
 
+export type BaseId = 'ivory' | 'obsidian' | 'crimson' | 'azure' | 'emerald' | 'amethyst' | 'solar' | 'frost';
+
 export type TraitCategory = 'Stickers' | 'Horns & Crowns' | 'Eyes & Aura' | 'Armor & Frames';
 
 export interface TraitDef {
@@ -43,6 +45,8 @@ export interface PfpFilters {
 }
 
 export interface PfpState {
+  /** Mascot base drawn in front of the background layer. */
+  baseId: BaseId;
   base:
     | { kind: 'preset'; presetId: PresetId }
     | { kind: 'upload'; imageDataUrl: string; imageName: string };

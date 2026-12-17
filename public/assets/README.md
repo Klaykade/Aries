@@ -5,7 +5,7 @@ The app ships with self-contained vector art. It needs no files from this folder
 ```
 public/assets/
   aries-warlord-icon.png     # 512x512 app icon used in the WalletConnect pairing prompt
-  stickers/                  # Wired transparent PNG sticker traits (4 public + 4 VIP)
+  stickers/                  # Wired transparent PNG sticker traits (8 public + 4 VIP)
   mascots/                   # Drop custom transparent PNG mascots here
   overlays/                  # Drop custom transparent PNG traits or stickers here
   backgrounds/               # Drop custom background PNG/JPG files here

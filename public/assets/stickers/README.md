@@ -15,6 +15,14 @@ field. VIP stickers also carry `vip: true` and stay locked until the wallet hold
 | `helmet-warlord.png` | Warlord Helmet | Horns & Crowns | VIP |
 | `armor-pauldrons.png` | Roman Pauldrons | Armor & Frames | VIP |
 | `badge-warlord.png` | $ARIES Warlord Seal | Armor & Frames | VIP |
+| `sticker-diamond-hands.png` | Diamond Hands Golden Gauntlets | Stickers | Public |
+| `sticker-aries-coin.png` | Golden Aries Coin | Stickers | Public |
+| `sticker-bullish-arrow.png` | Bullish Golden Arrow | Stickers | Public |
+| `sticker-raid-horn.png` | Warlord War Horn | Stickers | Public |
+| `wear-winged-crown.png` | Winged Golden Diadem | Horns & Crowns | Public |
+| `wear-obsidian-crown.png` | Obsidian War Crown | Horns & Crowns | Public |
+| `wear-war-paint.png` | Crimson War Paint | Eyes & Aura | Public |
+| `wear-gold-chain.png` | Warlord Gold Chain | Armor & Frames | Public |
 
 Sticker PNGs load with `crossOrigin="anonymous"`. If a PNG still has a solid
 white background, the loader strips border-connected near-white pixels

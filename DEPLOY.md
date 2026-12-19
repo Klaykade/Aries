@@ -16,7 +16,7 @@ curl -fsSL https://get.docker.com | sh
 ## 3. Get the code
 
 ```sh
-git clone --branch ember-launchpad --single-branch https://github.com/Klaykade/Aries.git ember
+git clone --single-branch https://github.com/TheTribeCorp/Emberlaunchpad.git ember
 cd ember
 ```
 

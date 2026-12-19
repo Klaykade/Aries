@@ -1,0 +1,7 @@
+{
+  "launchFeePercent": 10,
+  "devTradeFeePercent": 0.5,
+  "maxTradingFeePercent": 1,
+  "note": "The launch fee is 10% of the XRP added to the AMM pool. It is paid on top of the pool liquidity and sent to the Ember fee wallet. The developer earns 0.5% of every bot trade on their token. The AMM trading fee chosen at launch can be up to 1%.",
+  "feeAddress": "rUBW49wUTbugVzi9riMBW31GSa4SiCMBs9"
+}

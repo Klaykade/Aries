@@ -1,0 +1,35 @@
+[
+  {
+    "key": "mainnet",
+    "id": 0,
+    "label": "Mainnet",
+    "chain": "xrpl:0",
+    "wss": "wss://xrplcluster.com",
+    "rpc": "https://xrplcluster.com",
+    "explorer": "https://livenet.xrpl.org",
+    "faucet": null,
+    "isTest": false
+  },
+  {
+    "key": "testnet",
+    "id": 1,
+    "label": "Testnet",
+    "chain": "xrpl:1",
+    "wss": "wss://s.altnet.rippletest.net:51233",
+    "rpc": "https://s.altnet.rippletest.net:51234",
+    "explorer": "https://testnet.xrpl.org",
+    "faucet": "https://faucet.altnet.rippletest.net/",
+    "isTest": true
+  },
+  {
+    "key": "devnet",
+    "id": 2,
+    "label": "Devnet",
+    "chain": "xrpl:2",
+    "wss": "wss://s.devnet.rippletest.net:51233",
+    "rpc": "https://s.devnet.rippletest.net:51234",
+    "explorer": "https://devnet.xrpl.org",
+    "faucet": "https://xrpl.org/resources/dev-tools/xrp-faucets",
+    "isTest": true
+  }
+]

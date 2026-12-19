@@ -1,0 +1,12 @@
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      EMBER_DB_PATH: /data/ember.sqlite
+    volumes:
+      - ember-data:/data
+
+volumes:
+  ember-data:

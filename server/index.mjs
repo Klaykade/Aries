@@ -1,0 +1,485 @@
+import express from 'express';
+import crypto from 'node:crypto';
+import { isValidClassicAddress } from 'xrpl';
+import QRCode from 'qrcode';
+import {
+  ApiError,
+  LAUNCH_FEE_PERCENT,
+  NETWORK_MAP,
+  TX_KEYS,
+  dropsToXrpString,
+  isAddress,
+  isNetwork,
+  isValidHash,
+  launchFeeDrops,
+  normalizeTokenMeta,
+  parseLiquidity,
+  tickerToCurrency,
+  tierMaxDevPercent,
+  MIN_SUPPLY,
+  MAX_SUPPLY,
+} from './config.mjs';
+import {
+  listTokens,
+  getToken,
+  insertToken,
+  updateTokenMeta,
+  insertAsset,
+  getAsset,
+  getFeeTotals,
+  getFundRequest,
+  markFundRequestFunded,
+  getSetting,
+} from './db.mjs';
+import { createNonce, verifyAuth, requireSession } from './auth.mjs';
+import {
+  getAccountBalanceDrops,
+  getReserves,
+  rpc,
+  verifyFeePaymentOnChain,
+  verifyLaunchOnChain,
+} from './chain.mjs';
+import { getFeeInfo } from './fees.mjs';
+import { postTokenListing } from './channel.mjs';
+
+const app = express();
+const PORT = Number(process.env.PORT ?? 8787);
+
+app.disable('x-powered-by');
+app.use(express.json({ limit: '4mb' }));
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, service: 'ember-api', time: new Date().toISOString() });
+});
+
+/* ---------- Network ---------- */
+
+app.get('/api/network/reserves', async (req, res) => {
+  const network = String(req.query.network ?? 'mainnet');
+  if (!isNetwork(network)) throw new ApiError(400, 'Unknown network.');
+  const reserves = await getReserves(network);
+  res.json({ network, ...reserves });
+});
+
+app.get('/api/fees', (req, res) => {
+  const network = String(req.query.network ?? 'mainnet');
+  if (!isNetwork(network)) throw new ApiError(400, 'Unknown network.');
+  res.json(getFeeInfo(network));
+});
+
+app.get('/api/stats', (req, res) => {
+  const network = String(req.query.network ?? 'mainnet');
+  if (!isNetwork(network)) throw new ApiError(400, 'Unknown network.');
+  const tokens = listTokens(network);
+  const liquidity = tokens.reduce((sum, token) => sum + Number(token.liquidityXrp || 0), 0);
+  const fees = getFeeTotals(network);
+  res.json({
+    network,
+    tokensLaunched: tokens.length,
+    xrpInPools: String(liquidity),
+    feesEarnedDrops: fees.feeDrops,
+    feesEarnedXrp: dropsToXrpString(fees.feeDrops),
+    launchFeePercent: LAUNCH_FEE_PERCENT,
+  });
+});
+
+app.get('/api/network/account', async (req, res) => {
+  const network = String(req.query.network ?? 'mainnet');
+  const address = String(req.query.address ?? '');
+  if (!isNetwork(network)) throw new ApiError(400, 'Unknown network.');
+  if (!isAddress(address)) throw new ApiError(400, 'Enter a valid XRPL address.');
+  try {
+    const info = await rpc(network, 'account_info', [
+      { account: address, ledger_index: 'validated' },
+    ]);
+    res.json({
+      exists: true,
+      balanceDrops: String(info.account_data.Balance),
+      ownerCount: Number(info.account_data.OwnerCount ?? 0),
+    });
+  } catch (error) {
+    if (error.rpcCode === 'actNotFound') {
+      return res.json({ exists: false, balanceDrops: '0', ownerCount: 0 });
+    }
+    throw new ApiError(502, 'Could not read that account from the XRP Ledger. Try again.');
+  }
+});
+
+/* ---------- Auth ---------- */
+
+app.post('/api/auth/nonce', createNonce);
+app.post('/api/auth/verify', verifyAuth);
+
+/* ---------- Assets ---------- */
+
+const IMAGE_TYPES = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+function hasImageSignature(mime, data) {
+  if (mime === 'image/png') {
+    return data.length > 8 && data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47;
+  }
+  if (mime === 'image/jpeg') {
+    return data.length > 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+  }
+  if (mime === 'image/gif') {
+    return data.length > 6 && data.subarray(0, 4).toString('ascii') === 'GIF8';
+  }
+  if (mime === 'image/webp') {
+    return (
+      data.length > 12 &&
+      data.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      data.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  return false;
+}
+
+app.post('/api/assets', requireSession('launch', 'edit'), (req, res) => {
+  const { dataUrl } = req.body ?? {};
+  if (typeof dataUrl !== 'string') throw new ApiError(400, 'Choose an image file.');
+  const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) throw new ApiError(400, 'Logo must be a PNG, JPG, WEBP or GIF image.');
+  const mime = match[1];
+  if (!IMAGE_TYPES[mime]) throw new ApiError(400, 'Logo must be a PNG, JPG, WEBP or GIF image.');
+  let data;
+  try {
+    data = Buffer.from(match[2], 'base64');
+  } catch {
+    throw new ApiError(400, 'Image data is invalid.');
+  }
+  if (data.length < 32) throw new ApiError(400, 'Image file is empty.');
+  if (data.length > 2 * 1024 * 1024) throw new ApiError(413, 'Logo must be 2 MB or smaller.');
+  if (!hasImageSignature(mime, data)) throw new ApiError(400, 'Image file does not match its type.');
+
+  const id = crypto.randomUUID();
+  insertAsset({ id, mime, data, createdAt: new Date().toISOString() });
+  res.status(201).json({ url: `/api/assets/${id}` });
+});
+
+app.get('/api/assets/:id', (req, res) => {
+  const { id } = req.params;
+  if (!/^[a-f0-9-]{36}$/i.test(id)) throw new ApiError(404, 'Image not found.');
+  const asset = getAsset(id);
+  if (!asset) throw new ApiError(404, 'Image not found.');
+  res.setHeader('Content-Type', asset.mime);
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.send(Buffer.from(asset.data));
+});
+
+/* ---------- Tokens ---------- */
+
+app.get('/api/tokens', (req, res) => {
+  const { network } = req.query;
+  if (network !== undefined && !isNetwork(String(network))) {
+    throw new ApiError(400, 'Unknown network.');
+  }
+  res.json({ tokens: listTokens(network ? String(network) : undefined) });
+});
+
+app.get('/api/tokens/:network/:issuer', (req, res) => {
+  const { network, issuer } = req.params;
+  if (!isNetwork(network)) throw new ApiError(404, 'Token not found.');
+  if (!isAddress(issuer)) throw new ApiError(404, 'Token not found.');
+  const token = getToken(network, issuer);
+  if (!token) throw new ApiError(404, 'Token not found in the Ember registry.');
+  res.json({ token });
+});
+
+const CORE_TX_KEYS = [
+  'fundIssuer',
+  'fundPool',
+  'feePayment',
+  'issuerRipple',
+  'poolTrust',
+  'issuePool',
+  'ammCreate',
+  'lockIssuerKey',
+  'lockIssuerMaster',
+  'lockPoolKey',
+  'lockPoolMaster',
+];
+
+app.post('/api/tokens', requireSession('launch'), async (req, res) => {
+  const body = req.body ?? {};
+  const session = req.session;
+
+  if (!isNetwork(body.network)) throw new ApiError(400, 'Unknown network.');
+  if (body.network !== session.network) {
+    throw new ApiError(403, 'Your launch session is for a different network.');
+  }
+  const owner = session.address;
+  if (body.owner !== undefined && body.owner !== owner) {
+    throw new ApiError(403, 'Launcher wallet does not match the signed-in wallet.');
+  }
+
+  if (!isValidClassicAddress(body.issuer) || !isValidClassicAddress(body.pool)) {
+    throw new ApiError(400, 'Issuer or LP account address is invalid.');
+  }
+  if (body.issuer === body.pool || body.issuer === owner || body.pool === owner) {
+    throw new ApiError(400, 'Issuer, LP account and launcher wallet must be different accounts.');
+  }
+
+  const meta = normalizeTokenMeta(body);
+
+  const ticker = typeof body.ticker === 'string' ? body.ticker.trim().toUpperCase() : '';
+  if (!/^[A-Z0-9]{3,20}$/.test(ticker)) {
+    throw new ApiError(400, 'Ticker must be 3 to 20 uppercase letters or numbers.');
+  }
+  if (ticker === 'XRP') throw new ApiError(400, 'XRP is reserved and cannot be a ticker.');
+
+  const supplyRaw = typeof body.supply === 'string' ? body.supply.trim() : String(body.supply ?? '');
+  if (!/^\d{1,18}$/.test(supplyRaw)) throw new ApiError(400, 'Supply must be a whole number.');
+  const supply = BigInt(supplyRaw);
+  if (supply < MIN_SUPPLY || supply > MAX_SUPPLY) {
+    throw new ApiError(400, 'Supply is outside the supported range.');
+  }
+
+  const liquidity = parseLiquidity(body.liquidityXrp);
+  if (!liquidity) {
+    throw new ApiError(400, 'Liquidity must be 10 XRP or more, with up to 6 decimals.');
+  }
+
+  const devPercent = Number(body.devPercent);
+  if (!Number.isInteger(devPercent) || devPercent < 0 || devPercent > 90) {
+    throw new ApiError(400, 'Dev claim must be a whole number from 0% to 90%.');
+  }
+  const maxDev = tierMaxDevPercent(liquidity.xrp);
+  if (devPercent > maxDev) {
+    throw new ApiError(
+      400,
+      `${liquidity.xrp} XRP liquidity allows a dev claim of up to ${maxDev}%.`,
+    );
+  }
+
+  const tradingFee = Number(body.tradingFee ?? 300);
+  if (!Number.isInteger(tradingFee) || tradingFee < 0 || tradingFee > 1000) {
+    throw new ApiError(400, 'Trading fee must be a whole number from 0 to 1000.');
+  }
+
+  if (meta.logoUrl?.startsWith('/api/assets/')) {
+    const assetId = meta.logoUrl.slice('/api/assets/'.length);
+    if (!getAsset(assetId)) throw new ApiError(400, 'Uploaded logo was not found.');
+  }
+
+  const txsIn = body.txs && typeof body.txs === 'object' ? body.txs : {};
+  const txs = {};
+  for (const key of TX_KEYS) {
+    if (txsIn[key] === undefined || txsIn[key] === null || txsIn[key] === '') continue;
+    if (!isValidHash(txsIn[key])) throw new ApiError(400, `Transaction hash "${key}" is invalid.`);
+    txs[key] = String(txsIn[key]).toUpperCase();
+  }
+  for (const key of CORE_TX_KEYS) {
+    if (!txs[key]) throw new ApiError(400, `Missing transaction hash "${key}".`);
+  }
+  if (body.ammCreateHash && isValidHash(body.ammCreateHash) && body.ammCreateHash.toUpperCase() !== txs.ammCreate) {
+    throw new ApiError(400, 'AMM create hash does not match.');
+  }
+
+  if (getToken(body.network, body.issuer)) {
+    throw new ApiError(409, 'This token is already in the registry.');
+  }
+
+  const feeDrops = launchFeeDrops(liquidity.drops);
+  const feeXrp = dropsToXrpString(feeDrops);
+  const feeDestination = getFeeInfo(body.network);
+  await verifyFeePaymentOnChain({
+    network: body.network,
+    hash: txs.feePayment,
+    owner,
+    feeAddress: feeDestination.feeAddress,
+    feeDrops,
+  });
+
+  const currencyCode = tickerToCurrency(ticker);
+  const verified = await verifyLaunchOnChain({
+    network: body.network,
+    issuer: body.issuer,
+    pool: body.pool,
+    currencyCode,
+  });
+
+  if (getToken(body.network, body.issuer)) {
+    throw new ApiError(409, 'This token is already in the registry.');
+  }
+
+  const now = new Date().toISOString();
+  const token = {
+    id: crypto.randomUUID(),
+    network: body.network,
+    issuer: body.issuer,
+    owner,
+    pool: body.pool,
+    ...meta,
+    ticker,
+    supply: supply.toString(),
+    liquidityXrp: liquidity.raw,
+    devPercent,
+    poolPercent: 100 - devPercent,
+    tradingFee,
+    currencyCode,
+    lpTokenCurrency: verified.lpTokenCurrency,
+    lpTokenIssuer: verified.lpTokenIssuer,
+    txs,
+    ammCreateHash: txs.ammCreate,
+    feePercent: LAUNCH_FEE_PERCENT,
+    feeXrp,
+    feeDrops: feeDrops.toString(),
+    feeTxHash: txs.feePayment,
+    feeAddress: feeDestination.feeAddress,
+    source: 'web',
+    telegramUserId: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const saved = insertToken(token);
+  void postTokenListing(saved).catch((error) => {
+    console.error('[listing] channel post failed:', error?.message ?? error);
+  });
+  res.status(201).json({ token: saved });
+});
+
+app.put('/api/tokens/:network/:issuer', requireSession('edit'), (req, res) => {
+  const { network, issuer } = req.params;
+  if (!isNetwork(network)) throw new ApiError(404, 'Token not found.');
+  if (!isAddress(issuer)) throw new ApiError(404, 'Token not found.');
+  const token = getToken(network, issuer);
+  if (!token) throw new ApiError(404, 'Token not found in the Ember registry.');
+
+  const session = req.session;
+  if (session.network !== network) throw new ApiError(403, 'Your session is for a different network.');
+  if (session.address !== token.owner) {
+    throw new ApiError(403, 'Only the wallet that launched this token can edit its metadata.');
+  }
+
+  const body = req.body ?? {};
+  if (body.ticker !== undefined && String(body.ticker).trim().toUpperCase() !== token.ticker) {
+    throw new ApiError(400, 'The ticker is fixed on-chain and cannot be edited.');
+  }
+
+  const meta = normalizeTokenMeta(body, { partial: true });
+  if (meta.logoUrl?.startsWith('/api/assets/')) {
+    const assetId = meta.logoUrl.slice('/api/assets/'.length);
+    if (!getAsset(assetId)) throw new ApiError(400, 'Uploaded logo was not found.');
+  }
+  if (!Object.keys(meta).length) throw new ApiError(400, 'No metadata fields were sent.');
+
+  const merged = {
+    name: token.name,
+    description: token.description,
+    logoUrl: token.logoUrl,
+    website: token.website,
+    twitter: token.twitter,
+    telegram: token.telegram,
+    ...meta,
+  };
+
+  const saved = updateTokenMeta(network, issuer, merged, new Date().toISOString());
+  res.json({ token: saved });
+});
+
+/* ---------- External funding page ---------- */
+
+function xrpTextToDrops(value) {
+  const raw = String(value ?? '').trim();
+  if (!/^\d{1,10}(\.\d{1,6})?$/.test(raw)) return null;
+  const [whole, frac = ''] = raw.split('.');
+  return BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, '0'));
+}
+
+async function fundRequestView(request) {
+  const baseline = BigInt(request.baseline_drops ?? '0');
+  let balance = baseline;
+  try {
+    balance = await getAccountBalanceDrops(request.network, request.address);
+  } catch {
+    /* show the stored state if the ledger is unreachable */
+  }
+  const received = balance > baseline ? balance - baseline : 0n;
+  const required = xrpTextToDrops(request.amount_xrp) ?? 1_000_000n;
+  let status = request.status;
+  let fundedAt = request.funded_at;
+  const now = new Date();
+  if (status === 'pending') {
+    if (received >= required) {
+      const updated = markFundRequestFunded(request.id, now.toISOString(), received.toString());
+      status = updated.status;
+      fundedAt = updated.funded_at;
+    } else if (new Date(request.expires_at).getTime() <= now.getTime()) {
+      status = 'expired';
+    }
+  }
+  const botUsername = getSetting('bot_username');
+  return {
+    id: request.id,
+    network: request.network,
+    address: request.address,
+    amountXrp: request.amount_xrp,
+    requiredXrp: dropsToXrpString(required),
+    receivedXrp: dropsToXrpString(received),
+    balanceXrp: dropsToXrpString(balance),
+    status,
+    createdAt: request.created_at,
+    expiresAt: request.expires_at,
+    fundedAt,
+    launchFeePercent: LAUNCH_FEE_PERCENT,
+    telegramUrl: botUsername ? `https://t.me/${botUsername}` : null,
+  };
+}
+
+app.get('/api/fund/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!/^[a-f0-9-]{36}$/i.test(id)) throw new ApiError(404, 'Funding request not found.');
+  const request = getFundRequest(id);
+  if (!request) throw new ApiError(404, 'Funding request not found.');
+  res.json(await fundRequestView(request));
+});
+
+app.get('/api/fund/:id/qr.svg', async (req, res) => {
+  const { id } = req.params;
+  if (!/^[a-f0-9-]{36}$/i.test(id)) throw new ApiError(404, 'Funding request not found.');
+  const request = getFundRequest(id);
+  if (!request) throw new ApiError(404, 'Funding request not found.');
+  const svg = await QRCode.toString(request.address, {
+    type: 'svg',
+    margin: 1,
+    width: 512,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#0b0a09', light: '#f5ecdd' },
+  });
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(svg);
+});
+
+app.use('/api', (_req, _res, next) => next(new ApiError(404, 'API route not found.')));
+
+app.use((error, _req, res, _next) => {
+  if (error?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request is too large. Images must be 2 MB or smaller.' });
+  }
+  if (error instanceof SyntaxError && 'body' in error) {
+    return res.status(400).json({ error: 'Request body is not valid JSON.' });
+  }
+  const status = error instanceof ApiError ? error.status : 500;
+  if (status >= 500) console.error('[api error]', error);
+  return res.status(status).json({
+    error: error instanceof ApiError ? error.message : 'Something went wrong on the server.',
+    ...(error instanceof ApiError && error.details ? { details: error.details } : {}),
+  });
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Ember API listening on http://0.0.0.0:${PORT}`);
+  console.log(`Networks: ${Object.values(NETWORK_MAP).map((n) => n.label).join(', ')}`);
+});

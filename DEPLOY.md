@@ -54,6 +54,14 @@ Data is kept in the `ember-data` Docker volume.
 - Update code: `git pull && docker compose up -d --build`
 - Backup data: `docker run --rm -v ember_ember-data:/data -v "$PWD":/backup alpine tar czf /backup/ember-data.tgz -C /data .`
 
+## Free VPS tips
+
+- Free servers can run this bot. Examples: Oracle Cloud Always Free, Google Cloud free tier.
+- 1 CPU, 1 GB RAM and 1 GB free disk are enough.
+- The `node:24-bookworm-slim` image works on amd64 and arm64 servers.
+- Open no ports. The bot only makes outgoing connections.
+- Run one bot copy for each `TELEGRAM_BOT_TOKEN`. Stop the old copy before you start a new one, or Telegram sends updates to both.
+
 ## Move data from another machine (optional)
 
 Stop the bot, then copy the SQLite file into the volume.
